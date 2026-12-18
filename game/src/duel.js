@@ -7,14 +7,55 @@
 // hex; for draw/ritual it adds flat to the amount after HEAT. Where you
 // burn in the hand is therefore a real spatial decision.
 // Countering the intent suit adds +50%. All arithmetic is forecast first.
+// THE COURT READS YOU: the foe tallies the suits you play this duel; at
+// 3+ of one suit they brace +4 block against strikes of your most-played
+// suit only (shown in the forecast, absorbed before ordinary block).
+// NAMED COMBOS: kindled / hot / countering plays earn a court title,
+// counted in the ledger. Neither rule ever makes a choice harder to read:
+// the brace is printed before you commit and switching suits slips past.
 // Classic script (not a module) so the game also runs from file://;
 // shared names live on the CC namespace, loaded in order by index.html.
 globalThis.CC = globalThis.CC || {};
 (() => {
   'use strict';
-  const { CARD_BY_ID, CARDS, RELICS, relicModifiers, OPPONENTS, counters, ENERGY_PER_TURN, HAND_SIZE, HAND_MAX, dealIntentHand, intentOf, cardInstance } = globalThis.CC;
+  const { CARD_BY_ID, CARDS, RELICS, relicModifiers, OPPONENTS, counters, SUITS, SUIT_IDS, BRACE_THRESHOLD, BRACE_VALUE, ENERGY_PER_TURN, HAND_SIZE, HAND_MAX, dealIntentHand, intentOf, cardInstance } = globalThis.CC;
 const mods = (G) => relicModifiers(G.player.relics);
 const emit = (G, ev) => { (G.events ||= []).push(ev); };
+
+// Named combo tiers, best first. A combo needs two of the three stokes:
+// KINDLED (burned neighbour), HEAT x3+, COUNTER (suit beats intent).
+const COMBOS = [
+  { name: 'FURNACE VERDICT', test: (c) => c.kindled && c.hot && c.counter,
+    detail: (c) => `KINDLED COUNTER x${c.heat} HEAT` },
+  { name: 'WHITE-HOT COUNTER', test: (c) => c.hot && c.counter,
+    detail: (c) => `COUNTER x${c.heat} HEAT` },
+  { name: 'KINDLED COUNTER', test: (c) => c.kindled && c.counter,
+    detail: () => 'KINDLED + COUNTER' },
+  { name: 'STOKED KINDLING', test: (c) => c.kindled && c.hot,
+    detail: (c) => `KINDLED x${c.heat} HEAT` },
+];
+
+function comboFor({ kindle, heat, counter }) {
+  const c = { kindled: kindle > 0, hot: heat >= 3, counter: !!counter, heat };
+  const tier = COMBOS.find((t) => t.test(c));
+  return tier ? { name: tier.name, detail: tier.detail(c) } : null;
+}
+
+// Your most-played suit this duel; ties go to the suit you played last.
+function favouredSuit(d) {
+  let best = null;
+  for (const suit of SUIT_IDS) {
+    if (!best || d.suitTally[suit] > d.suitTally[best] ||
+        (d.suitTally[suit] === d.suitTally[best] && suit === d.lastPlayedSuit)) best = suit;
+  }
+  return d.suitTally[best] > 0 ? best : null;
+}
+
+// Brace block a strike of `suit` would meet right now (0 unless the foe
+// has read you and this is the suit they brace against).
+function braceAgainst(d, suit) {
+  return d.braceSuit && suit === d.braceSuit ? BRACE_VALUE : 0;
+}
 
 function heatCap(G) {
   let cap = mods(G).heatCap;
@@ -39,6 +80,8 @@ function startDuel(G) {
     oppBurn: 0, oppBurnTurns: 0, weaken: 0,
     playerBurn: 0, playerBurnTurns: 0,
     lastPlayedSuit: null, cardsPlayedThisDuel: 0, over: false,
+    suitTally: { ember: 0, tide: 0, thorn: 0, glass: 0 },
+    braceSuit: null, combosThisDuel: 0, lastCombo: null,
   };
   const dealt = dealIntentHand(G.rng, opp, 1);
   G.duel.oppHand = dealt.hand; G.duel.intentIndex = dealt.intentIndex;
@@ -79,7 +122,7 @@ function forecast(G, inst) {
   const intent = intentOf(d);
   const cost = cardCost(G, card);
   const kindle = inst.kindle || 0;
-  const f = { card, cost, kindle, playable: cost <= d.energy, heat: d.heat, counter: false, dmg: 0, amount: 0 };
+  const f = { card, cost, kindle, playable: cost <= d.energy, heat: d.heat, counter: false, dmg: 0, amount: 0, brace: 0, combo: null };
   // KINDLED is written into the arithmetic, never hidden: (9+4 KINDLED).
   const heatedText = (printed) => kindle
     ? `(${printed}+${kindle} KINDLED) x${d.heat} HEAT`
@@ -91,9 +134,11 @@ function forecast(G, inst) {
     const bonus = f.counter ? Math.floor(heated * m.counterBonus) : 0;
     const seal = d.heat >= 3 ? m.heatStrike : 0;
     const total = heated + bonus + seal;
-    f.dmg = Math.max(0, total - d.oppBlock);
+    // Reads-you brace: printed in the arithmetic, counter bonus untouched.
+    f.brace = braceAgainst(d, card.suit);
+    f.dmg = Math.max(0, total - d.oppBlock - f.brace);
     f.amount = total;
-    f.text = `${heatedText(printed)}${bonus ? ` + ${bonus} COUNTER` : ''}${seal ? ` + ${seal} SEAL` : ''} = ${total} - ${d.oppBlock} BLOCK = ${f.dmg} DMG`;
+    f.text = `${heatedText(printed)}${bonus ? ` + ${bonus} COUNTER` : ''}${seal ? ` + ${seal} SEAL` : ''} = ${total} - ${d.oppBlock} BLOCK${f.brace ? ` - ${f.brace} BRACE (reads ${SUITS[card.suit].name.toUpperCase()})` : ''} = ${f.dmg} DMG`;
   } else if (card.type === 'block') {
     const printed = card.value + m.blockBonus;
     f.amount = (printed + kindle) * d.heat;
@@ -120,19 +165,22 @@ function forecast(G, inst) {
       ? `GAIN ${card.value + m.ritualEnergy}+${kindle} KINDLED = ${f.amount} ENERGY, +1 HEAT (HEAT x${d.heat} KEPT)`
       : `GAIN ${f.amount} ENERGY, +1 HEAT (HEAT x${d.heat} KEPT)`;
   }
+  f.combo = comboFor({ kindle, heat: d.heat, counter: f.counter });
   if (!f.playable) f.text += `  ·  NEEDS ${cost} ENERGY`;
   return f;
 }
 
-function damageOpponent(G, raw, source) {
+function damageOpponent(G, raw, source, brace = 0) {
   const d = G.duel;
-  const blocked = Math.min(d.oppBlock, raw);
+  // Brace absorbs first, so ordinary block is only spent on what remains.
+  const afterBrace = Math.max(0, raw - brace);
+  const blocked = Math.min(d.oppBlock, afterBrace);
   d.oppBlock -= blocked;
-  const dealt = raw - blocked;
+  const dealt = afterBrace - blocked;
   d.oppHp -= dealt;
   G.ledger.damageDealt += dealt;
   if (source === 'strike') G.ledger.biggestHit = Math.max(G.ledger.biggestHit, dealt);
-  emit(G, { type: 'oppHit', amount: dealt, blocked });
+  emit(G, { type: 'oppHit', amount: dealt, blocked: blocked + Math.min(brace, raw) });
   return dealt;
 }
 
@@ -152,9 +200,16 @@ function playCard(G, uid) {
   d.lastPlayedSuit = f.card.suit;
   G.ledger.cardsPlayed++;
   if (f.counter) G.ledger.countersLanded++;
+  if (f.combo) {
+    d.combosThisDuel++;
+    d.lastCombo = f.combo;
+    G.ledger.combos = (G.ledger.combos || 0) + 1;
+    G.ledger.lastCombo = f.combo.name;
+    emit(G, { type: 'combo', combo: f.combo });
+  }
   emit(G, { type: 'play', card: f.card, forecast: f });
   switch (f.card.type) {
-    case 'strike': damageOpponent(G, f.amount, 'strike'); break;
+    case 'strike': damageOpponent(G, f.amount, 'strike', f.brace); break;
     case 'block': d.playerBlock += f.amount; emit(G, { type: 'block', amount: f.amount }); break;
     case 'heal': G.player.hp += f.amount; emit(G, { type: 'heal', amount: f.amount }); break;
     case 'draw': d.playerBlock += 2; drawCards(G, f.amount); break;
@@ -171,6 +226,19 @@ function playCard(G, uid) {
   }
   if (f.card.type !== 'ritual') d.heat = 1; // heat is spent by the played card
   G.ledger.heatPeak = Math.max(G.ledger.heatPeak, d.heat);
+  // The court reads you: tally this suit, then brace vs the favourite.
+  // The card that crosses the threshold is never braced against itself.
+  d.suitTally[f.card.suit]++;
+  const fav = favouredSuit(d);
+  const newBrace = fav && d.suitTally[fav] >= BRACE_THRESHOLD ? fav : null;
+  if (newBrace && newBrace !== d.braceSuit) {
+    G.message = `${d.opp.name} reads you: braces vs ${SUITS[newBrace].name.toUpperCase()} ` +
+      `(+${BRACE_VALUE} BLOCK vs ${SUITS[newBrace].name} strikes). Play another suit to slip past.`;
+    emit(G, { type: 'brace', suit: newBrace });
+  } else if (f.combo) {
+    G.message = `${f.combo.name} — ${f.combo.detail}. The court applauds.`;
+  }
+  d.braceSuit = newBrace;
   G.selectedUid = null;
   checkDuelEnd(G);
   return { ok: true, forecast: f };
@@ -334,5 +402,5 @@ function chooseReward(G, choice) {
   emit(G, { type: 'reward', choice });
   return { ok: true };
 }
-  Object.assign(globalThis.CC, { mods, heatCap, startDuel, drawCards, cardCost, forecast, playCard, burnCard, endTurn, checkDuelEnd, chooseReward });
+  Object.assign(globalThis.CC, { mods, heatCap, startDuel, drawCards, cardCost, forecast, playCard, burnCard, endTurn, checkDuelEnd, chooseReward, COMBOS, comboFor, favouredSuit, braceAgainst });
 })();

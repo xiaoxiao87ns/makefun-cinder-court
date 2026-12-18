@@ -111,6 +111,142 @@ function drawTypeIcon(ctx, type, x, y, size, color) {
 
 const RARITY_EDGE = { common: '#8a8698', uncommon: '#2fb7e8', rare: '#c98a2e', mythic: '#ff7a1a' };
 
+// A small drawn scene behind the value medallion: suit scenery (kiln
+// flames, waves, thorn branches, window panes) plus a type motif
+// (blades, battlement, fountain, fanned cards, moon, candles), so a
+// card reads as a picture, not just an icon and a number.
+function drawCardScene(ctx, card, x, y, w, k) {
+  const s = SUITS[card.suit];
+  const sx = x + 8 * k, sy = y + 40 * k, sw = w - 16 * k, sh = 74 * k;
+  ctx.save();
+  rr(ctx, sx, sy, sw, sh, 9 * k); ctx.clip();
+  const sky = ctx.createLinearGradient(sx, sy, sx, sy + sh);
+  sky.addColorStop(0, s.color);
+  sky.addColorStop(0.55, s.deep);
+  sky.addColorStop(1, '#14141e');
+  ctx.globalAlpha = 0.55;
+  ctx.fillStyle = sky; ctx.fillRect(sx, sy, sw, sh);
+  ctx.globalAlpha = 1;
+  // pale moon/sun disc behind the medallion
+  ctx.beginPath(); ctx.arc(x + w / 2, sy + sh * 0.52, 30 * k, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(255,243,214,0.35)'; ctx.fill();
+  ctx.lineCap = 'round';
+  if (card.suit === 'ember') {
+    for (let i = 0; i < 7; i++) {
+      const fx0 = sx + (i + 0.5) * (sw / 7);
+      const fh = sh * (0.34 + (i % 3) * 0.13);
+      ctx.beginPath();
+      ctx.moveTo(fx0 - 9 * k, sy + sh);
+      ctx.quadraticCurveTo(fx0 - 7 * k, sy + sh - fh * 0.6, fx0, sy + sh - fh);
+      ctx.quadraticCurveTo(fx0 + 7 * k, sy + sh - fh * 0.6, fx0 + 9 * k, sy + sh);
+      ctx.closePath();
+      ctx.fillStyle = i % 2 ? 'rgba(255,122,26,0.75)' : 'rgba(255,194,26,0.8)';
+      ctx.fill();
+    }
+  } else if (card.suit === 'tide') {
+    for (let row = 0; row < 3; row++) {
+      ctx.strokeStyle = row % 2 ? 'rgba(196,236,251,0.75)' : 'rgba(47,183,232,0.85)';
+      ctx.lineWidth = 4.5 * k;
+      ctx.beginPath();
+      for (let i = 0; i <= 4; i++) {
+        const wx = sx + i * (sw / 4);
+        const wy = sy + sh * (0.55 + row * 0.17);
+        if (i === 0) ctx.moveTo(wx, wy);
+        else ctx.quadraticCurveTo(wx - sw / 8, wy - 11 * k, wx, wy);
+      }
+      ctx.stroke();
+    }
+  } else if (card.suit === 'thorn') {
+    ctx.strokeStyle = 'rgba(20,60,32,0.9)'; ctx.lineWidth = 5 * k;
+    for (const dir of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(x + w / 2 + dir * sw * 0.48, sy + sh);
+      ctx.quadraticCurveTo(x + w / 2 + dir * sw * 0.30, sy + sh * 0.45,
+        x + w / 2 + dir * sw * 0.42, sy + 6 * k);
+      ctx.stroke();
+      for (let i = 0; i < 4; i++) {
+        const lx = x + w / 2 + dir * sw * (0.44 - i * 0.035);
+        const ly = sy + sh * (0.82 - i * 0.2);
+        ctx.beginPath();
+        ctx.ellipse(lx, ly, 10 * k, 4.5 * k, dir * 0.7, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(83,215,105,0.85)'; ctx.fill();
+      }
+    }
+  } else { // glass window panes
+    ctx.strokeStyle = 'rgba(232,228,255,0.55)'; ctx.lineWidth = 2.5 * k;
+    for (let i = 1; i < 4; i++) {
+      ctx.beginPath(); ctx.moveTo(sx + i * sw / 4, sy); ctx.lineTo(sx + i * sw / 4, sy + sh); ctx.stroke();
+    }
+    ctx.beginPath(); ctx.moveTo(sx, sy + sh / 2); ctx.lineTo(sx + sw, sy + sh / 2); ctx.stroke();
+    for (const [px, py] of [[0.16, 0.24], [0.84, 0.2], [0.7, 0.78], [0.24, 0.8]]) {
+      drawSuitIcon(ctx, 'glass', sx + sw * px, sy + sh * py, 15 * k, 'rgba(255,255,255,0.9)');
+    }
+  }
+  // type motif, flanking the medallion
+  const mx = x + w / 2, my = sy + sh * 0.52;
+  ctx.strokeStyle = 'rgba(255,250,235,0.92)';
+  ctx.fillStyle = 'rgba(255,250,235,0.92)';
+  if (card.type === 'strike') {
+    ctx.lineWidth = 4.5 * k;
+    for (const dir of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(mx + dir * 52 * k, my + 24 * k);
+      ctx.lineTo(mx + dir * 30 * k, my - 26 * k);
+      ctx.stroke();
+      ctx.beginPath(); ctx.arc(mx + dir * 54 * k, my + 27 * k, 4.5 * k, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (card.type === 'block') {
+    ctx.fillStyle = 'rgba(16,16,26,0.75)';
+    for (let i = 0; i < 6; i++) ctx.fillRect(sx + 4 * k + i * (sw - 8 * k) / 6, sy + sh - 20 * k, (sw - 8 * k) / 12, 12 * k);
+    ctx.fillRect(sx + 4 * k, sy + sh - 10 * k, sw - 8 * k, 10 * k);
+  } else if (card.type === 'heal') {
+    ctx.lineWidth = 3.5 * k;
+    for (const dir of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(mx + dir * 34 * k, my + 26 * k);
+      ctx.quadraticCurveTo(mx + dir * 52 * k, my - 8 * k, mx + dir * 40 * k, my - 26 * k);
+      ctx.stroke();
+      ctx.beginPath(); ctx.arc(mx + dir * 40 * k, my - 30 * k, 4 * k, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (card.type === 'draw') {
+    for (const dir of [-1, 1]) {
+      ctx.save();
+      ctx.translate(mx + dir * 46 * k, my + 4 * k);
+      ctx.rotate(dir * 0.32);
+      rr(ctx, -11 * k, -19 * k, 22 * k, 38 * k, 3 * k);
+      ctx.fillStyle = 'rgba(243,233,210,0.92)'; ctx.fill();
+      ctx.strokeStyle = s.deep; ctx.lineWidth = 2 * k; ctx.stroke();
+      drawSuitIcon(ctx, card.suit, 0, 0, 15 * k, s.deep);
+      ctx.restore();
+    }
+  } else if (card.type === 'hex') {
+    for (const dir of [-1, 1]) {
+      ctx.beginPath(); ctx.arc(mx + dir * 46 * k, my - 14 * k, 11 * k, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,243,214,0.92)'; ctx.fill();
+      ctx.beginPath(); ctx.arc(mx + dir * 41 * k, my - 18 * k, 9.5 * k, 0, Math.PI * 2);
+      ctx.fillStyle = s.deep; ctx.fill();
+      ctx.beginPath(); ctx.arc(mx + dir * 50 * k, my + 16 * k, 3 * k, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,250,235,0.9)'; ctx.fill();
+    }
+  } else { // ritual candles
+    for (const dir of [-1, 1]) {
+      const cx0 = mx + dir * 46 * k;
+      ctx.fillStyle = 'rgba(243,233,210,0.95)';
+      ctx.fillRect(cx0 - 5 * k, my - 2 * k, 10 * k, 28 * k);
+      ctx.beginPath();
+      ctx.moveTo(cx0, my - 24 * k);
+      ctx.bezierCurveTo(cx0 + 6 * k, my - 14 * k, cx0 + 4 * k, my - 6 * k, cx0, my - 4 * k);
+      ctx.bezierCurveTo(cx0 - 4 * k, my - 6 * k, cx0 - 6 * k, my - 14 * k, cx0, my - 24 * k);
+      ctx.fillStyle = '#ffc21a'; ctx.fill();
+    }
+  }
+  ctx.restore();
+  ctx.save();
+  rr(ctx, sx, sy, sw, sh, 9 * k);
+  ctx.lineWidth = 1.8 * k; ctx.strokeStyle = 'rgba(255,255,255,0.22)'; ctx.stroke();
+  ctx.restore();
+}
+
 // opts: {lift, dim, glow, label, affordable, kindle}
 function drawCard(ctx, card, x, y, w, h, opts = {}) {
   const s = SUITS[card.suit];
@@ -140,11 +276,8 @@ function drawCard(ctx, card, x, y, w, h, opts = {}) {
   ctx.fillRect(x, y, w, 34 * k);
   ctx.fillStyle = 'rgba(0,0,0,0.18)';
   ctx.fillRect(x, y + 30 * k, w, 4 * k);
-  // faint giant suit watermark
-  ctx.globalAlpha = 0.13;
-  drawSuitIcon(ctx, card.suit, x + w * 0.78, y + h * 0.62, 110 * k, '#ffffff');
-  ctx.globalAlpha = 1;
   ctx.restore();
+  drawCardScene(ctx, card, x, y, w, k);
   // cost gem
   ctx.beginPath(); ctx.arc(x + 20 * k, y + 20 * k, 15 * k, 0, Math.PI * 2);
   ctx.fillStyle = opts.affordable === false ? '#5a2430' : '#101014'; ctx.fill();

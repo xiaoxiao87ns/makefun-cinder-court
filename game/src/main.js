@@ -96,6 +96,12 @@ function drainEvents() {
       case 'hex': floater(OPP_BOX.cx, 280, `BURN ${ev.amount}/TURN`, '#53d769', 32); break;
       case 'oppBurn': floater(OPP_BOX.cx, 300, `-${ev.amount} BURN`, '#ff9a2e', 36); break;
       case 'playerBurn': floater(186, 540, `-${ev.amount} BURN`, '#ff9a2e', 36); sfx.hurt(); break;
+      case 'combo':
+        floater(638, 420, ev.combo.name, '#ffc21a', 40);
+        burst(638, 440, '#ffc21a', 26, 300);
+        sfx.select();
+        break;
+      case 'brace': floater(OPP_BOX.cx, 240, 'READS YOU!', '#ff9a2e', 34); break;
       case 'duelWin': confettiEmbers(640, 320); sfx.win(); break;
       case 'loss': sfx.lose(); break;
       case 'revive': flash('#ffc21a'); floater(186, 500, 'PHOENIX!', '#ffc21a', 44); break;

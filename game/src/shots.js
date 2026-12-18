@@ -25,16 +25,24 @@ function stageShot(G, name) {
     // Mid-duel climax in the Court of Brine: HEAT x3, a Thorn counter
     // selected against a Tide intent, a burn flight frozen mid-air.
     // Two earlier burns beside the selected card kindled it +4 (and its
-    // current neighbours +2 each), so the forecast shows the full
-    // KINDLING CHAIN arithmetic: (9+4 KINDLED) x3 HEAT + 19 COUNTER.
+    // current neighbours +2 each). Three Thorn plays earlier this duel
+    // mean the Widow has read us and braces vs Thorn, so the forecast
+    // shows everything at once: FURNACE VERDICT combo banner over
+    // (9+4 KINDLED) x3 HEAT + 19 COUNTER = 58 - 6 BLOCK
+    // - 4 BRACE (reads THORN) = 48 DMG, READS YOU plate top-right,
+    // counter-wheel lit in the intent panel.
     G.duelIndex = 6;
     G.player.hp = 38;
     G.player.relics = ['brass-bellows', 'ember-edge', 'ashen-ledger', 'iron-grate'];
     G.player.deck.push(cardInstance('thorn-strike-4'), cardInstance('glass-strike-3'));
-    G.ledger = { duelsWon: 6, cardsPlayed: 41, cardsBurned: 17, damageDealt: 386, biggestHit: 34, countersLanded: 9, heatPeak: 4, turnsTaken: 24, kindled: 41 };
+    G.ledger = { duelsWon: 6, cardsPlayed: 41, cardsBurned: 17, damageDealt: 386, biggestHit: 34, countersLanded: 9, heatPeak: 4, turnsTaken: 24, kindled: 41, combos: 5, lastCombo: 'FURNACE VERDICT' };
     startDuel(G);
     const d = G.duel;
     d.oppHp = 63; d.oppBlock = 6; d.heat = 3; d.energy = 2; d.turn = 4;
+    d.suitTally = { ember: 1, tide: 1, thorn: 3, glass: 0 };
+    d.braceSuit = 'thorn';
+    d.combosThisDuel = 2;
+    d.lastPlayedSuit = 'thorn';
     d.playerBlock = 5; d.burned = 3;
     d.oppHand = [
       { kind: 'block', suit: 'tide', value: 9, name: 'Breakwater' },
@@ -69,7 +77,7 @@ function stageShot(G, name) {
     for (const id of ['ember-strike-5', 'thorn-hex-3', 'glass-strike-4', 'tide-draw-2', 'ember-ritual-2', 'thorn-strike-5', 'tide-heal-2', 'glass-block-3', 'ember-block-3']) {
       G.player.deck.push(cardInstance(id));
     }
-    G.ledger = { duelsWon: 12, cardsPlayed: 96, cardsBurned: 38, damageDealt: 1042, biggestHit: 57, countersLanded: 21, heatPeak: 5, turnsTaken: 58, kindled: 118 };
+    G.ledger = { duelsWon: 12, cardsPlayed: 96, cardsBurned: 38, damageDealt: 1042, biggestHit: 57, countersLanded: 21, heatPeak: 5, turnsTaken: 58, kindled: 118, combos: 11, lastCombo: 'FURNACE VERDICT' };
     G.reward = { kind: 'card', choices: ['ember-strike-6', 'glass-strike-6', 'thorn-hex-3'], final: true };
     G.screen = 'win';
     burst(640, 330, '#ffc21a', 30, 320);
@@ -84,7 +92,7 @@ function stageShot(G, name) {
     for (const id of ['ember-strike-4', 'thorn-strike-3', 'tide-heal-1', 'glass-block-2', 'ember-hex-2']) {
       G.player.deck.push(cardInstance(id));
     }
-    G.ledger = { duelsWon: 7, cardsPlayed: 58, cardsBurned: 22, damageDealt: 512, biggestHit: 41, countersLanded: 12, heatPeak: 5, turnsTaken: 36, kindled: 67 };
+    G.ledger = { duelsWon: 7, cardsPlayed: 58, cardsBurned: 22, damageDealt: 512, biggestHit: 41, countersLanded: 12, heatPeak: 5, turnsTaken: 36, kindled: 67, combos: 4, lastCombo: 'KINDLED COUNTER' };
     startDuel(G);
     G.duel.oppHp = 31;
     G.duel.over = true;

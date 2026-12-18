@@ -12,8 +12,8 @@ const VIEW_H = 800;
 const COUNTS = { cards: 72, relics: 24, duels: 12, suits: 4, courts: 3 };
 const COUNTS_LINE = '72 cards · 24 relics · 12 duels · 4 suits · 3 courts';
 const TITLE_LINE =
-  'CINDER COURT — burn a card to stoke the furnace and kindle its neighbours, or play it cold: ' +
-  '72 cards, 24 relics, 12 duels, 4 suits, 3 courts';
+  'CINDER COURT: burn a card to stoke the furnace and kindle its neighbours, or play it cold — ' +
+  'and the court reads you · 72 cards · 24 relics · 12 duels · 4 suits · 3 courts';
 
 const HEAT_MAX = 5;          // furnace multiplier caps at x5
 const ENERGY_PER_TURN = 3;
@@ -41,6 +41,33 @@ function counters(attackSuit, intentSuit) {
   return BEATS[attackSuit] === intentSuit;
 }
 
+// THE COURT READS YOU: once you have played BRACE_THRESHOLD cards of one
+// suit in a duel, the foe braces against your most-played suit for
+// +BRACE_VALUE block against strikes of that suit only. Every other suit
+// lands exactly as before, and the counter bonus is never reduced.
+const BRACE_THRESHOLD = 3;
+const BRACE_VALUE = 4;
+
+// The counter-wheel as a board entity: Ember (top) beats Thorn
+// (bottom-right) beats Tide (bottom-left) beats Ember, clockwise;
+// Glass sits wild at the centre and counters every intent suit.
+const COUNTER_WHEEL = [
+  { suit: 'ember', angle: -Math.PI / 2 },
+  { suit: 'thorn', angle: Math.PI / 6 },
+  { suit: 'tide', angle: (5 * Math.PI) / 6 },
+];
+
+// Which wheel nodes are the intent, which counter it, which are idle.
+function wheelRoles(intentSuit) {
+  const roles = {};
+  for (const suit of SUIT_IDS) {
+    roles[suit] = suit === intentSuit && !counters(suit, intentSuit) ? 'intent'
+      : counters(suit, intentSuit) ? (suit === intentSuit ? 'both' : 'counter')
+      : 'idle';
+  }
+  return roles;
+}
+
 const COURTS = [
   { name: 'Court of Ash',   banner: '#ff7a1a', note: 'Four duels. The Ash Herald keeps the gate.' },
   { name: 'Court of Brine', banner: '#2fb7e8', note: 'Four duels. The Drowned Abbess douses heat.' },
@@ -53,5 +80,5 @@ const PALETTE = {
   parchment: '#f3e9d2', muted: '#a8a4b8', danger: '#ff4d4d', good: '#53d769',
   furnace: '#ff7a1a', furnaceHot: '#ffc21a',
 };
-  Object.assign(globalThis.CC, { VIEW_W, VIEW_H, COUNTS, COUNTS_LINE, TITLE_LINE, HEAT_MAX, ENERGY_PER_TURN, HAND_SIZE, HAND_MAX, PLAYER_MAX_HP, COUNTER_BONUS, SUITS, SUIT_IDS, BEATS, counters, COURTS, PALETTE });
+  Object.assign(globalThis.CC, { VIEW_W, VIEW_H, COUNTS, COUNTS_LINE, TITLE_LINE, HEAT_MAX, ENERGY_PER_TURN, HAND_SIZE, HAND_MAX, PLAYER_MAX_HP, COUNTER_BONUS, SUITS, SUIT_IDS, BEATS, counters, BRACE_THRESHOLD, BRACE_VALUE, COUNTER_WHEEL, wheelRoles, COURTS, PALETTE });
 })();

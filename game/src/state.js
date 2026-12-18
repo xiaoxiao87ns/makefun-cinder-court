@@ -35,6 +35,7 @@ function newRun(mode = 'campaign', seed = null) {
       duelsWon: 0, cardsPlayed: 0, cardsBurned: 0, damageDealt: 0,
       biggestHit: 0, turnsTaken: 0, countersLanded: 0, heatPeak: 1,
       kindled: 0, // total +value granted to neighbours by burns
+      combos: 0, lastCombo: null, // named combos landed (FURNACE VERDICT...)
     },
     lastKiller: null,          // intent card that ended the run, for loss screen
     message: '',

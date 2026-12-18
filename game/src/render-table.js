@@ -5,7 +5,7 @@
 globalThis.CC = globalThis.CC || {};
 (() => {
   'use strict';
-  const { VIEW_W, VIEW_H, SUITS, PALETTE, COUNTS_LINE, COURTS, counters, CARD_BY_ID, RELIC_BY_ID, drawCard, drawIntentCard, drawSuitIcon, rr, wrapText, forecast, heatCap, cardCost, intentOf, drawEmbers, fx } = globalThis.CC;
+  const { VIEW_W, VIEW_H, SUITS, PALETTE, COUNTS_LINE, COURTS, counters, COUNTER_WHEEL, wheelRoles, BRACE_VALUE, BRACE_THRESHOLD, favouredSuit, CARD_BY_ID, RELIC_BY_ID, drawCard, drawIntentCard, drawSuitIcon, rr, wrapText, forecast, heatCap, cardCost, intentOf, drawEmbers, fx } = globalThis.CC;
 const FURNACE = { x: 36, y: 196, w: 300, h: 356, cx: 186, cy: 380 };
 const OPP_BOX = { x: 936, y: 196, w: 308, h: 356, cx: 1090, cy: 350 };
 const HAND_Y = 570, CARD_W = 148, CARD_H = 205, HAND_X = 356, HAND_STEP = 158;
@@ -16,30 +16,51 @@ function handCardRect(i) {
 
 function drawBackground(ctx, G, courtIndex = 0, opts = {}) {
   const grad = ctx.createLinearGradient(0, 0, 0, VIEW_H);
-  grad.addColorStop(0, '#14141d');
-  grad.addColorStop(0.55, '#191922');
-  grad.addColorStop(1, '#0e1512');
+  grad.addColorStop(0, '#1c3038');
+  grad.addColorStop(0.55, '#22383a');
+  grad.addColorStop(1, '#14261e');
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-  // stone arch behind the table
+  // teal-and-gold court arches behind the table, brighter than the felt
   ctx.save();
-  ctx.strokeStyle = 'rgba(120,116,150,0.16)';
-  ctx.lineWidth = 26;
-  ctx.beginPath();
-  ctx.arc(640, 470, 560, Math.PI, 0);
-  ctx.stroke();
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = 'rgba(201,138,46,0.25)';
-  ctx.beginPath(); ctx.arc(640, 470, 592, Math.PI, 0); ctx.stroke();
+  const archGlow = ctx.createRadialGradient(640, 300, 80, 640, 420, 700);
+  archGlow.addColorStop(0, 'rgba(127,220,255,0.16)');
+  archGlow.addColorStop(0.6, 'rgba(242,192,99,0.08)');
+  archGlow.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = archGlow;
+  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+  for (const [r, style, lw] of [
+    [560, 'rgba(47,183,232,0.28)', 30],
+    [592, 'rgba(242,192,99,0.55)', 4],
+    [528, 'rgba(242,192,99,0.35)', 3],
+    [496, 'rgba(127,220,255,0.18)', 16],
+  ]) {
+    ctx.strokeStyle = style;
+    ctx.lineWidth = lw;
+    ctx.beginPath();
+    ctx.arc(640, 470, r, Math.PI, 0);
+    ctx.stroke();
+  }
+  // gold studs along the inner arch
+  for (let i = 0; i <= 12; i++) {
+    const a = Math.PI + (i / 12) * Math.PI;
+    ctx.beginPath();
+    ctx.arc(640 + Math.cos(a) * 528, 470 + Math.sin(a) * 528, 5, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(242,192,99,0.8)';
+    ctx.fill();
+  }
   // columns
   for (const cx of [70, 1210]) {
-    ctx.fillStyle = '#1e1e2a';
+    ctx.fillStyle = '#2a3d42';
     ctx.fillRect(cx - 26, 120, 52, 560);
-    ctx.fillStyle = '#262635';
+    ctx.fillStyle = '#38525a';
     ctx.fillRect(cx - 34, 104, 68, 22);
     ctx.fillRect(cx - 34, 664, 68, 22);
-    ctx.fillStyle = 'rgba(255,255,255,0.05)';
+    ctx.fillStyle = 'rgba(255,255,255,0.10)';
     ctx.fillRect(cx - 18, 126, 8, 532);
+    ctx.fillStyle = 'rgba(242,192,99,0.5)';
+    ctx.fillRect(cx - 34, 126, 68, 3);
+    ctx.fillRect(cx - 34, 661, 68, 3);
   }
   // suit banners hanging from the arch
   const suits = opts.banners === false ? [] : ['ember', 'tide', 'thorn', 'glass'];
@@ -56,8 +77,8 @@ function drawBackground(ctx, G, courtIndex = 0, opts = {}) {
   ctx.beginPath();
   ctx.ellipse(640, 800, 760, 330, 0, Math.PI, 0);
   const felt = ctx.createRadialGradient(640, 620, 120, 640, 800, 760);
-  felt.addColorStop(0, '#27463a');
-  felt.addColorStop(1, '#14231d');
+  felt.addColorStop(0, '#356854');
+  felt.addColorStop(1, '#1a3328');
   ctx.fillStyle = felt; ctx.fill();
   ctx.strokeStyle = 'rgba(201,138,46,0.5)'; ctx.lineWidth = 3; ctx.stroke();
   ctx.beginPath();
@@ -175,8 +196,8 @@ function drawFurnace(ctx, G, x, y, w, h, heat, cap = 5) {
       ctx.beginPath(); ctx.arc(rx, bodyY + bodyH * fy + 3.5, 3, 0, Math.PI * 2); ctx.fill();
     }
   }
-  // arched mouth with fire
-  const mw = w * 0.58, mh = bodyH * 0.52, mx = cx - mw / 2, my = bodyY + bodyH * 0.30;
+  // arched mouth with fire — wide and tall, the saturated focus
+  const mw = w * 0.68, mh = bodyH * 0.60, mx = cx - mw / 2, my = bodyY + bodyH * 0.24;
   ctx.beginPath();
   ctx.moveTo(mx, my + mh);
   ctx.lineTo(mx, my + mh * 0.35);
@@ -203,7 +224,7 @@ function drawFurnace(ctx, G, x, y, w, h, heat, cap = 5) {
     for (let i = 0; i < layer.n; i++) {
       const fx0 = mx + (i + 0.5) * (mw / layer.n);
       const flick = 0.82 + 0.18 * Math.sin(t * 7 + i * 2.4 + layer.scale * 9);
-      const fh = mh * (0.42 + heat * 0.13) * layer.scale * flick;
+      const fh = mh * (0.50 + heat * 0.14) * layer.scale * flick;
       const fw = (mw / layer.n) * 0.72;
       ctx.beginPath();
       ctx.moveTo(fx0 - fw / 2, my + mh);
@@ -264,8 +285,9 @@ function drawPortrait(ctx, G, opp, x, y, w, h) {
   ctx.lineTo(x + w - 8, y + h);
   ctx.closePath();
   const bg = ctx.createRadialGradient(cx, y + h * 0.42, 20, cx, y + h * 0.42, w * 0.75);
-  bg.addColorStop(0, suit.deep);
-  bg.addColorStop(1, '#101018');
+  bg.addColorStop(0, suit.color);
+  bg.addColorStop(0.45, suit.deep);
+  bg.addColorStop(1, '#16262e');
   ctx.fillStyle = bg; ctx.fill();
   ctx.save(); ctx.clip();
   ctx.globalAlpha = 0.16;
@@ -297,8 +319,8 @@ function drawPortrait(ctx, G, opp, x, y, w, h) {
     }
   }
   const bob = Math.sin(G.time * 1.6) * 4;
-  const headY = y + h * 0.40 + bob;
-  const headR = w * 0.155;
+  const headY = y + h * 0.38 + bob;
+  const headR = w * 0.19;
   // robe
   const robe = ctx.createLinearGradient(x, headY, x, y + h);
   robe.addColorStop(0, opp.robe);
@@ -805,12 +827,143 @@ function drawDuelRelics(ctx, G, bossText) {
   ctx.restore();
 }
 
+// The counter-wheel as a physical board entity: Ember > Thorn > Tide >
+// Ember clockwise with arrowheads, Glass wild at the centre. The intent
+// suit gets a white ring, the suit(s) that counter it glow.
+function drawCounterWheel(ctx, cx, cy, r, intentSuit, opts = {}) {
+  const roles = wheelRoles(intentSuit);
+  ctx.save();
+  ctx.beginPath(); ctx.arc(cx, cy, r + 13, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(10,14,20,0.88)'; ctx.fill();
+  ctx.lineWidth = 2.5; ctx.strokeStyle = PALETTE.brass; ctx.stroke();
+  const nodeR = r * 0.34;
+  const pos = {};
+  for (const { suit, angle } of COUNTER_WHEEL) {
+    pos[suit] = { x: cx + Math.cos(angle) * r * 0.72, y: cy + Math.sin(angle) * r * 0.72, angle };
+  }
+  // beats arrows along the rim, clockwise
+  const order = COUNTER_WHEEL.map((n) => n.suit);
+  order.forEach((suit, i) => {
+    const next = order[(i + 1) % 3];
+    const a0 = pos[suit].angle + 0.42;
+    const a1 = pos[next].angle - 0.42 + (pos[next].angle < pos[suit].angle ? Math.PI * 2 : 0);
+    ctx.beginPath();
+    ctx.arc(cx, cy, r * 0.72, a0, a1);
+    ctx.strokeStyle = SUITS[suit].color;
+    ctx.globalAlpha = roles[suit] === 'counter' || roles[suit] === 'both' ? 1 : 0.55;
+    ctx.lineWidth = 4; ctx.stroke();
+    ctx.globalAlpha = 1;
+    const hx = cx + Math.cos(a1) * r * 0.72, hy = cy + Math.sin(a1) * r * 0.72;
+    ctx.save();
+    ctx.translate(hx, hy);
+    ctx.rotate(a1 + Math.PI / 2);
+    ctx.beginPath();
+    ctx.moveTo(0, 8); ctx.lineTo(-6, -5); ctx.lineTo(6, -5); ctx.closePath();
+    ctx.fillStyle = SUITS[suit].color; ctx.fill();
+    ctx.restore();
+  });
+  for (const { suit } of COUNTER_WHEEL) {
+    const p = pos[suit];
+    const role = roles[suit];
+    if (role === 'counter' || role === 'both') {
+      ctx.shadowColor = SUITS[suit].color; ctx.shadowBlur = 18;
+    }
+    ctx.beginPath(); ctx.arc(p.x, p.y, nodeR, 0, Math.PI * 2);
+    ctx.fillStyle = SUITS[suit].deep; ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = role === 'idle' ? 2.5 : 4.5;
+    ctx.strokeStyle = role === 'intent' || role === 'both' ? '#ffffff' : SUITS[suit].color;
+    ctx.globalAlpha = role === 'idle' ? 0.65 : 1;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    drawSuitIcon(ctx, suit, p.x, p.y, nodeR * 1.25);
+    if (opts.labels) {
+      ctx.fillStyle = SUITS[suit].pale;
+      ctx.font = `900 ${Math.max(11, r * 0.24)}px Verdana, sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const lx = cx + Math.cos(p.angle) * (r + 26);
+      const ly = cy + Math.sin(p.angle) * (r + 26);
+      ctx.fillText(SUITS[suit].name.toUpperCase(), lx, ly);
+    }
+  }
+  // Glass wild at the centre
+  const glassRole = roles.glass;
+  if (glassRole === 'counter' || glassRole === 'both') {
+    ctx.shadowColor = '#e8e4ff'; ctx.shadowBlur = 16;
+  }
+  ctx.beginPath(); ctx.arc(cx, cy, nodeR * 0.92, 0, Math.PI * 2);
+  ctx.fillStyle = '#2c2850'; ctx.fill();
+  ctx.shadowBlur = 0;
+  ctx.lineWidth = glassRole === 'idle' ? 2.5 : 4.5;
+  ctx.strokeStyle = glassRole === 'both' ? '#ffffff' : SUITS.glass.color;
+  ctx.stroke();
+  drawSuitIcon(ctx, 'glass', cx, cy, nodeR * 1.15);
+  ctx.restore();
+}
+
+// THE COURT READS YOU plate, top-right of the duel table: names the foe,
+// your favoured suit and the brace, or warns that they are watching.
+function drawReadsYou(ctx, G) {
+  const d = G.duel;
+  const px = 966, py = 56, pw = 278, ph = 130;
+  const fav = favouredSuit(d);
+  const braced = d.braceSuit;
+  ctx.save();
+  rr(ctx, px, py, pw, ph, 12);
+  const grad = ctx.createLinearGradient(px, py, px, py + ph);
+  grad.addColorStop(0, braced ? '#3a2410' : '#1d2c33');
+  grad.addColorStop(1, 'rgba(14,16,24,0.96)');
+  ctx.fillStyle = grad; ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = braced ? PALETTE.furnace : PALETTE.panelEdge;
+  ctx.stroke();
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = braced ? PALETTE.furnaceHot : PALETTE.brassLight;
+  ctx.font = '900 17.5px Georgia, serif';
+  ctx.textAlign = 'left';
+  ctx.fillText('THE COURT READS YOU', px + 16, py + 20);
+  // eye mark
+  ctx.strokeStyle = braced ? PALETTE.furnaceHot : PALETTE.muted;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.ellipse(px + pw - 26, py + 20, 14, 8, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath(); ctx.arc(px + pw - 26, py + 20, 3.8, 0, Math.PI * 2);
+  ctx.fillStyle = braced ? PALETTE.furnace : PALETTE.muted; ctx.fill();
+  if (braced) {
+    ctx.fillStyle = PALETTE.parchment;
+    ctx.font = 'italic 700 15px Georgia, serif';
+    ctx.fillText(d.opp.name, px + 16, py + 44);
+    drawSuitIcon(ctx, braced, px + 30, py + 72, 34);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '900 21px Georgia, serif';
+    ctx.fillText(`Braces vs ${SUITS[braced].name.toUpperCase()}`, px + 56, py + 72);
+    ctx.fillStyle = '#ffd9b0';
+    ctx.font = '700 14.5px Verdana, sans-serif';
+    ctx.fillText(`+${BRACE_VALUE} BLOCK vs ${SUITS[braced].name} strikes only`, px + 16, py + 98);
+    ctx.fillStyle = PALETTE.muted;
+    ctx.font = '13px Verdana, sans-serif';
+    ctx.fillText(`${SUITS[braced].name} played x${d.suitTally[braced]} — switch suits, no brace.`, px + 16, py + 118);
+  } else {
+    ctx.fillStyle = '#d8d4e4';
+    ctx.font = '14.5px Verdana, sans-serif';
+    const lines = fav
+      ? [`${d.opp.name} is watching:`, `you favour ${SUITS[fav].name} (x${d.suitTally[fav]} played).`,
+         `At x${BRACE_THRESHOLD} they brace +${BRACE_VALUE} vs it.`]
+      : [`${d.opp.name} is watching`, 'which suit you favour.',
+         `Play ${BRACE_THRESHOLD} of one suit and they brace.`];
+    lines.forEach((l, i) => ctx.fillText(l, px + 16, py + 54 + i * 24));
+    if (fav) drawSuitIcon(ctx, fav, px + pw - 30, py + 62, 30);
+  }
+  ctx.restore();
+}
+
 // Full duel screen. Registers click regions for hand cards, burn toggle,
 // end turn and relics; input.js resolves them.
 function drawDuel(ctx, G) {
   const d = G.duel;
   const court = d.opp.court;
-  drawBackground(ctx, G, court);
+  drawBackground(ctx, G, court, { banners: false });
   const duelNo = G.mode === 'endless' ? `DUEL ${G.duelIndex + 1} · ENDLESS` : `DUEL ${G.duelIndex + 1} / 12`;
   drawTopBar(ctx, G, 'CINDER COURT', `${duelNo} · ${COURTS[court].name.toUpperCase()} · TURN ${d.turn}`,
     G.muted ? 'M unmute · H help' : 'B burn · E end turn · H help');
@@ -828,22 +981,23 @@ function drawDuel(ctx, G) {
   ctx.fillText(`${d.opp.name.toUpperCase()} — HAND FACE-UP`, 682, 234);
   ctx.restore();
 
-  // named relic plates + boss rule, top-left
+  // named relic plates + boss rule, top-left; reads-you plate, top-right
   drawDuelRelics(ctx, G, d.opp.bossText);
+  drawReadsYou(ctx, G);
 
-  // furnace + opponent
+  // furnace + opponent (portrait tall, name/HP tucked under it)
   drawFurnace(ctx, G, FURNACE.x, FURNACE.y, FURNACE.w, FURNACE.h, d.heat, heatCap(G));
-  drawPortrait(ctx, G, d.opp, OPP_BOX.x, OPP_BOX.y, OPP_BOX.w, OPP_BOX.h - 84);
+  drawPortrait(ctx, G, d.opp, OPP_BOX.x, OPP_BOX.y, OPP_BOX.w, 288);
   ctx.save();
   ctx.textAlign = 'center';
   ctx.fillStyle = PALETTE.parchment;
   ctx.font = '900 24px Georgia, serif';
-  ctx.fillText(d.opp.name, OPP_BOX.cx, OPP_BOX.y + OPP_BOX.h - 62);
+  ctx.fillText(d.opp.name, OPP_BOX.cx, OPP_BOX.y + 312);
   ctx.fillStyle = PALETTE.muted;
   ctx.font = 'italic 15px Georgia, serif';
-  ctx.fillText(d.opp.title, OPP_BOX.cx, OPP_BOX.y + OPP_BOX.h - 38);
+  ctx.fillText(d.opp.title, OPP_BOX.cx, OPP_BOX.y + 334);
   ctx.restore();
-  drawHpBar(ctx, OPP_BOX.x + 14, OPP_BOX.y + OPP_BOX.h - 24, OPP_BOX.w - 28, d.oppHp, d.oppMaxHp, '#ff7a1a');
+  drawHpBar(ctx, OPP_BOX.x + 14, OPP_BOX.y + 342, OPP_BOX.w - 28, d.oppHp, d.oppMaxHp, '#ff7a1a');
   if (d.oppBlock > 0 || d.oppBurnTurns > 0 || d.weaken > 0) {
     ctx.save();
     ctx.font = '900 17px Verdana, sans-serif';
@@ -862,30 +1016,37 @@ function drawDuel(ctx, G) {
     ctx.restore();
   }
 
-  // centre intent readout: exact incoming arithmetic
+  // centre intent readout with the counter-wheel entity at its right:
+  // intent suit ringed white, countering suits lit, Glass at the centre
   ctx.save();
-  rr(ctx, 368, 244, 540, 118, 14);
-  ctx.fillStyle = 'rgba(16,16,24,0.82)'; ctx.fill();
+  rr(ctx, 360, 236, 556, 112, 14);
+  ctx.fillStyle = 'rgba(16,20,28,0.86)'; ctx.fill();
   ctx.lineWidth = 2.5; ctx.strokeStyle = SUITS[intent.suit].color; ctx.stroke();
   ctx.textAlign = 'center';
   ctx.fillStyle = PALETTE.muted;
   ctx.font = '700 15px Verdana, sans-serif';
-  ctx.fillText('INCOMING INTENT', 638, 272);
-  drawSuitIcon(ctx, intent.suit, 452, 308, 44);
+  ctx.fillText('INCOMING INTENT', 578, 262);
+  drawSuitIcon(ctx, intent.suit, 412, 300, 46);
   ctx.fillStyle = '#ffffff';
-  ctx.font = '900 34px Georgia, serif';
   const intentText = intent.kind === 'attack' ? `${intent.name}: ${intent.value} DMG`
     : intent.kind === 'block' ? `${intent.name}: +${intent.value} BLOCK`
     : intent.kind === 'hex' ? `${intent.name}: BURN ${intent.value}/TURN`
     : `${intent.name}: HEAL ${intent.value}`;
-  ctx.fillText(intentText, 660, 310);
+  let isize = 33;
+  ctx.font = `900 ${isize}px Georgia, serif`;
+  while (ctx.measureText(intentText).width > 330 && isize > 20) {
+    isize -= 1;
+    ctx.font = `900 ${isize}px Georgia, serif`;
+  }
+  ctx.fillText(intentText, 592, 304);
   const counterSuit = { ember: 'tide', tide: 'thorn', thorn: 'ember', glass: 'glass' }[intent.suit];
   ctx.fillStyle = SUITS[counterSuit].color;
-  ctx.font = '700 17px Verdana, sans-serif';
+  ctx.font = '700 16.5px Verdana, sans-serif';
   ctx.fillText(intent.suit === 'glass'
     ? 'Glass intent — only Glass counters it (+50%)'
-    : `Counter with ${SUITS[counterSuit].name} or Glass for +50%`, 638, 342);
+    : `Counter with ${SUITS[counterSuit].name} or Glass for +50%`, 578, 334);
   ctx.restore();
+  drawCounterWheel(ctx, 850, 292, 43, intent.suit);
 
 
   // the OR choice, spelled out in three plates between intent and forecast
@@ -895,21 +1056,21 @@ function drawDuel(ctx, G) {
     ['COUNTER', '+50% DMG', '#53d769', 'vs the intent suit'],
   ];
   plates.forEach(([a, b, color, note], i) => {
-    const px = 368 + i * 184;
+    const px = 360 + i * 188;
     ctx.save();
-    rr(ctx, px, 376, 172, 80, 12);
-    ctx.fillStyle = 'rgba(16,16,24,0.78)'; ctx.fill();
+    rr(ctx, px, 356, 176, 68, 12);
+    ctx.fillStyle = 'rgba(16,20,28,0.82)'; ctx.fill();
     ctx.lineWidth = 2; ctx.strokeStyle = color; ctx.stroke();
     ctx.textAlign = 'center';
     ctx.fillStyle = color;
-    ctx.font = '900 25px Georgia, serif';
-    ctx.fillText(a, px + 86, 404);
+    ctx.font = '900 24px Georgia, serif';
+    ctx.fillText(a, px + 88, 382);
     ctx.fillStyle = '#ffffff';
-    ctx.font = '900 21px Georgia, serif';
-    ctx.fillText(b, px + 86, 431);
+    ctx.font = '900 20px Georgia, serif';
+    ctx.fillText(b, px + 88, 406);
     ctx.fillStyle = PALETTE.muted;
-    ctx.font = '700 12.5px Verdana, sans-serif';
-    ctx.fillText(note, px + 86, 450);
+    ctx.font = '700 11.5px Verdana, sans-serif';
+    ctx.fillText(note, px + 88, 420);
     ctx.restore();
   });
 
@@ -917,8 +1078,8 @@ function drawDuel(ctx, G) {
   const focusUid = G.selectedUid ?? G.hoverUid;
   const focusInst = d.hand.find((c) => c.uid === focusUid);
   ctx.save();
-  rr(ctx, 344, 462, 588, 70, 14);
-  ctx.fillStyle = G.burnMode ? 'rgba(80,26,2,0.92)' : 'rgba(12,12,20,0.92)';
+  rr(ctx, 336, 432, 604, 90, 14);
+  ctx.fillStyle = G.burnMode ? 'rgba(80,26,2,0.94)' : 'rgba(12,14,22,0.94)';
   ctx.fill();
   ctx.lineWidth = 3;
   ctx.strokeStyle = G.burnMode ? PALETTE.furnace : PALETTE.brass;
@@ -931,31 +1092,56 @@ function drawDuel(ctx, G) {
       : `BURN MODE — click a card: HEAT x${d.heat} → x${Math.min(heatCap(G), d.heat + 1)}, neighbours +2 KINDLED`;
     let bsize = 24;
     ctx.font = `900 ${bsize}px Georgia, serif`;
-    while (ctx.measureText(burnText).width > 560 && bsize > 15) {
+    while (ctx.measureText(burnText).width > 576 && bsize > 15) {
       bsize -= 1;
       ctx.font = `900 ${bsize}px Georgia, serif`;
     }
-    ctx.fillText(burnText, 638, 498);
+    ctx.fillText(burnText, 638, 477);
   } else if (focusInst) {
     const f = forecast(G, focusInst);
+    if (f.combo) {
+      // named-combo banner across the top of the forecast plate
+      const banner = `${f.combo.name} — ${f.combo.detail}`;
+      ctx.font = '900 19px Georgia, serif';
+      const bw = ctx.measureText(banner).width + 44;
+      const bgrad = ctx.createLinearGradient(638 - bw / 2, 0, 638 + bw / 2, 0);
+      bgrad.addColorStop(0, '#d95d04');
+      bgrad.addColorStop(0.5, '#ffc21a');
+      bgrad.addColorStop(1, '#d95d04');
+      rr(ctx, 638 - bw / 2, 440, bw, 27, 13.5);
+      ctx.fillStyle = bgrad; ctx.fill();
+      ctx.fillStyle = '#2a1402';
+      ctx.fillText(banner, 638, 454);
+    }
     ctx.fillStyle = f.counter ? PALETTE.furnaceHot : '#ffffff';
-    let fsize = 31;
+    let fsize = 30;
     ctx.font = `900 ${fsize}px Georgia, serif`;
-    while (ctx.measureText(f.text).width > 560 && fsize > 16) {
+    while (ctx.measureText(f.text).width > 576 && fsize > 17) {
       fsize -= 1;
       ctx.font = `900 ${fsize}px Georgia, serif`;
     }
-    ctx.fillText(f.text, 638, 490);
+    // guarantee the arithmetic never spills past the plate
+    const tw = ctx.measureText(f.text).width;
+    if (tw > 576) {
+      ctx.save();
+      ctx.translate(638, 0);
+      ctx.scale(576 / tw, 1);
+      ctx.fillText(f.text, 0, f.combo ? 486 : 468);
+      ctx.restore();
+    } else {
+      ctx.fillText(f.text, 638, f.combo ? 486 : 468);
+    }
     ctx.fillStyle = PALETTE.muted;
     ctx.font = '700 14px Verdana, sans-serif';
-    ctx.fillText(`${f.card.name} · click to play for ${f.cost} energy · B then click to burn instead`, 638, 518);
+    ctx.fillText(`${f.card.name} · click to play for ${f.cost} energy · B then click to burn instead`,
+      638, f.combo ? 510 : 500);
   } else {
     ctx.fillStyle = PALETTE.parchment;
     ctx.font = '900 24px Georgia, serif';
-    ctx.fillText('Play a card cold — or BURN it to raise HEAT', 638, 490);
+    ctx.fillText('Play a card cold — or BURN it to raise HEAT', 638, 468);
     ctx.fillStyle = PALETTE.muted;
     ctx.font = '700 14px Verdana, sans-serif';
-    ctx.fillText(G.message || 'Burn: +1 HEAT and its neighbours catch +2 KINDLED', 638, 518);
+    ctx.fillText(G.message || 'Burn: +1 HEAT and its neighbours catch +2 KINDLED', 638, 500);
   }
   ctx.restore();
 
@@ -1040,5 +1226,5 @@ function drawDuel(ctx, G) {
   ctx.fillText(COUNTS_LINE, 22, VIEW_H - 12);
   ctx.restore();
 }
-  Object.assign(globalThis.CC, { FURNACE, OPP_BOX, HAND_Y, handCardRect, drawBackground, drawButton, drawHpBar, drawFurnace, drawPortrait, drawTopBar, drawRelicShelf, drawDuel });
+  Object.assign(globalThis.CC, { FURNACE, OPP_BOX, HAND_Y, handCardRect, drawBackground, drawButton, drawHpBar, drawFurnace, drawPortrait, drawTopBar, drawRelicShelf, drawCounterWheel, drawDuel });
 })();

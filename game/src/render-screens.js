@@ -5,7 +5,7 @@
 globalThis.CC = globalThis.CC || {};
 (() => {
   'use strict';
-  const { VIEW_W, VIEW_H, SUITS, PALETTE, COUNTS_LINE, COURTS, CARD_BY_ID, RELIC_BY_ID, OPPONENTS, drawCard, drawSuitIcon, rr, wrapText, drawBackground, drawButton, drawFurnace, drawPortrait, drawTopBar, drawRelicShelf, drawHpBar } = globalThis.CC;
+  const { VIEW_W, VIEW_H, SUITS, PALETTE, COUNTS_LINE, COURTS, CARD_BY_ID, RELIC_BY_ID, OPPONENTS, drawCard, drawSuitIcon, rr, wrapText, drawBackground, drawButton, drawFurnace, drawPortrait, drawTopBar, drawRelicShelf, drawHpBar, drawCounterWheel } = globalThis.CC;
 function panel(ctx, x, y, w, h) {
   ctx.save();
   rr(ctx, x, y, w, h, 14);
@@ -24,25 +24,26 @@ function drawLedger(ctx, G, x, y, w) {
     ['Damage dealt', L.damageDealt],
     ['Biggest hit', L.biggestHit],
     ['Counters landed', L.countersLanded],
+    ['Combos landed', L.combos || 0],
     ['Peak HEAT', `x${L.heatPeak}`],
     ['Turns taken', L.turnsTaken],
     ['Deck size', G.player.deck.length],
     ['Relics held', `${G.player.relics.length} / 24`],
   ];
   ctx.save();
-  ctx.font = '700 17px Verdana, sans-serif';
+  ctx.font = '700 16px Verdana, sans-serif';
   rows.forEach(([label, value], i) => {
-    const ry = y + i * 27;
-    if (i % 2 === 0) { ctx.fillStyle = 'rgba(255,255,255,0.045)'; ctx.fillRect(x - 10, ry - 18, w + 20, 26); }
+    const ry = y + i * 24.5;
+    if (i % 2 === 0) { ctx.fillStyle = 'rgba(255,255,255,0.045)'; ctx.fillRect(x - 10, ry - 17, w + 20, 24); }
     ctx.fillStyle = PALETTE.muted; ctx.textAlign = 'left';
     ctx.fillText(label, x, ry);
     ctx.fillStyle = '#ffffff'; ctx.textAlign = 'right';
-    ctx.font = '900 18px Georgia, serif';
+    ctx.font = '900 17px Georgia, serif';
     ctx.fillText(String(value), x + w, ry);
-    ctx.font = '700 17px Verdana, sans-serif';
+    ctx.font = '700 16px Verdana, sans-serif';
   });
   ctx.restore();
-  return rows.length * 27;
+  return rows.length * 24.5;
 }
 
 // Compact 12-node court strip shared by title and map screens.
@@ -104,8 +105,8 @@ function drawTitle(ctx, G) {
   ctx.fillText('CINDER COURT', 700, 148);
   ctx.shadowBlur = 0;
   ctx.fillStyle = PALETTE.furnaceHot;
-  ctx.font = 'italic 700 22px Georgia, serif';
-  ctx.fillText('Burn a card to stoke the furnace and kindle its neighbours — or play it cold.', 720, 192);
+  ctx.font = 'italic 700 21px Georgia, serif';
+  ctx.fillText('Burn a card to stoke the furnace and kindle its neighbours, or play it cold — and the court reads you.', 720, 192);
   ctx.fillStyle = PALETTE.muted;
   ctx.font = '700 18px Verdana, sans-serif';
   ctx.fillText(COUNTS_LINE, 700, 226);
@@ -116,26 +117,32 @@ function drawTitle(ctx, G) {
   drawButton(ctx, G, 708, 342, 222, 56, 'ENDLESS COURT', 'startEndless', { fontSize: 20 });
   drawButton(ctx, G, 470, 414, 460, 50, 'HOW TO PLAY (H)', 'help', { fontSize: 19 });
 
-  // counter triangle plate
-  panel(ctx, 470, 482, 460, 92);
+  // the counter-wheel entity, same as on the duel table
+  panel(ctx, 470, 478, 460, 122);
+  drawCounterWheel(ctx, 552, 539, 42, 'tide');
   ctx.save();
-  ctx.textAlign = 'center';
+  ctx.textAlign = 'left';
   ctx.fillStyle = PALETTE.parchment;
-  ctx.font = '900 18px Georgia, serif';
-  ctx.fillText('SUIT COUNTERS = +50% DAMAGE', 700, 512);
-  const chain = ['ember', 'thorn', 'tide', 'ember'];
-  chain.forEach((suit, i) => {
-    const sx = 548 + i * 102;
-    drawSuitIcon(ctx, suit, sx, 544, 36);
-    ctx.fillStyle = SUITS[suit].color;
-    ctx.font = '700 14px Verdana, sans-serif';
-    ctx.fillText(SUITS[suit].name, sx, 570);
-    if (i < 3) {
-      ctx.fillStyle = PALETTE.muted;
-      ctx.font = '900 20px Verdana, sans-serif';
-      ctx.fillText('beats', sx + 51, 546);
-    }
-  });
+  ctx.font = '900 19px Georgia, serif';
+  ctx.fillText('THE COUNTER-WHEEL = +50%', 626, 512);
+  ctx.font = '700 16px Verdana, sans-serif';
+  ctx.fillStyle = SUITS.ember.color;
+  ctx.fillText('Ember', 626, 540);
+  ctx.fillStyle = PALETTE.muted;
+  ctx.fillText('>', 682, 540);
+  ctx.fillStyle = SUITS.thorn.color;
+  ctx.fillText('Thorn', 700, 540);
+  ctx.fillStyle = PALETTE.muted;
+  ctx.fillText('>', 756, 540);
+  ctx.fillStyle = SUITS.tide.color;
+  ctx.fillText('Tide', 774, 540);
+  ctx.fillStyle = PALETTE.muted;
+  ctx.fillText('>', 816, 540);
+  ctx.fillStyle = SUITS.ember.color;
+  ctx.fillText('Ember', 834, 540);
+  ctx.fillStyle = '#d8d4e4';
+  ctx.font = '15px Verdana, sans-serif';
+  ctx.fillText('Glass wild at the centre counters all.', 626, 566);
   ctx.restore();
 
   // how-to plate, right
@@ -146,22 +153,25 @@ function drawTitle(ctx, G) {
   ctx.textAlign = 'left';
   ctx.fillText('THE STOKER\'S RULES', 990, 296);
   ctx.fillStyle = '#d8d4e4';
-  ctx.font = '15.5px Verdana, sans-serif';
+  ctx.font = '15px Verdana, sans-serif';
   const lines = [
     '1. Foe hand lies face-up;',
     '   glowing card is intent.',
-    '2. Click to PLAY for energy.',
-    '   HEAT xN multiplies it,',
-    '   then falls to x1.',
+    '2. Click to PLAY. HEAT xN',
+    '   multiplies it, then x1.',
     '3. B + click to BURN: +1',
     '   HEAT, neighbours catch',
     '   +2 KINDLED (stacks).',
-    '4. Counter intent suit',
-    '   for +50% damage.',
-    '5. Win duels, draft cards,',
+    '4. Counter intent suit +50%.',
+    '   Kindled + hot + counter',
+    '   = FURNACE VERDICT combo.',
+    '5. The court reads you: 3 of',
+    '   one suit and they brace',
+    '   +4 vs it. Switch suits!',
+    '6. Win duels, draft cards,',
     '   take relics from bosses.',
   ];
-  lines.forEach((l, i) => ctx.fillText(l, 990, 330 + i * 21));
+  lines.forEach((l, i) => ctx.fillText(l, 990, 326 + i * 17.5));
   ctx.restore();
 
   panel(ctx, 36, 612, 1208, 158);
@@ -444,36 +454,42 @@ function drawHelp(ctx, G) {
   ctx.textAlign = 'center';
   ctx.fillText('HOW CINDER COURT BURNS', 640, 124);
   ctx.fillStyle = '#e6e2f2';
-  ctx.font = '18px Verdana, sans-serif';
+  ctx.font = '17px Verdana, sans-serif';
   ctx.textAlign = 'left';
   const lines = [
     'Every card is a choice: PLAY it cold for its printed value,',
     'or BURN it in the furnace. Burn a card: +1 HEAT and its',
     'neighbours catch +2 KINDLED (stacks until played).',
     'KINDLED adds before HEAT for strike/block/heal/hex;',
-    'draw/ritual take it flat after HEAT. Where you burn in',
-    'your hand matters: feed the neighbour of your big strike.',
+    'draw/ritual take it flat after HEAT.',
     '',
     'HEAT multiplies your next played card, then falls to x1.',
-    'Unspent HEAT falls by 1 at end of turn; rituals stoke',
-    'HEAT instead of spending it.',
+    'Unspent HEAT falls by 1 at end of turn; rituals stoke it.',
     '',
-    'The foe\'s hand lies face-up. The glowing INTENT card is',
-    'what they will do at end of turn: suit, kind and size.',
-    'Counter its suit for +50%: Ember beats Thorn, Thorn',
-    'beats Tide, Tide beats Ember, Glass counters all.',
+    'The foe\'s hand lies face-up; the glowing INTENT card is',
+    'what they will do at end of turn. The counter-wheel on',
+    'the table shows the lit counters: Ember beats Thorn,',
+    'Thorn beats Tide, Tide beats Ember, Glass counters all,',
+    'for +50% damage.',
+    '',
+    'THE COURT READS YOU: play 3 cards of one suit in a duel',
+    'and the foe braces +4 BLOCK against strikes of your',
+    'most-played suit only. Switch suits and it never applies.',
+    '',
+    'Kindled, hot (HEAT x3+) and countering plays earn named',
+    'combos — FURNACE VERDICT is all three at once.',
     '',
     'Forecast arithmetic is printed before you commit, e.g.',
-    '(9+4 KINDLED) x3 HEAT + 19 COUNTER = 58 - 6 BLOCK = 52 DMG.',
+    '(9+4 KINDLED) x3 HEAT + 19 COUNTER = 58 - 6 BLOCK',
+    '- 4 BRACE (reads THORN) = 48 DMG.',
     '',
     'Win 12 duels across 3 courts. Draft a card after each',
-    'win, take a relic from each boss (24 to collect), or',
-    'heal instead. Lose all HP and the run ends.',
+    'win, take a relic from each boss (24 to collect), or heal.',
     '',
     'Keys: 1-5 play · B burn · E end turn · H help · M mute ·',
     'P pause · right-click a card to burn it.',
   ];
-  lines.forEach((l, i) => ctx.fillText(l, 348, 160 + i * 21));
+  lines.forEach((l, i) => ctx.fillText(l, 348, 156 + i * 18.5));
   ctx.restore();
   drawButton(ctx, G, 520, 688, 240, 44, 'CLOSE (H)', 'help', { primary: true, fontSize: 19 });
 }
