@@ -15,6 +15,8 @@ const {
   CARDS, CARD_BY_ID, RELICS, relicModifiers, OPPONENTS,
   newRun, cardInstance, startDuel, playCard, burnCard, endTurn,
   forecast, chooseReward, heatCap, counters,
+  COMBOS, comboFor, favouredSuit, braceAgainst, wheelRoles, COUNTER_WHEEL,
+  BRACE_THRESHOLD, BRACE_VALUE, TITLE_LINE,
 } = globalThis.CC;
 
 let passed = 0, failed = 0;
@@ -269,6 +271,116 @@ for (let i = 0; i < 12; i++) {
   playCard(G, G.duel.hand[0].uid);
   endTurn(G);
   check('sovereign mirrors suit', G.duel.oppHand[G.duel.intentIndex].suit === 'thorn');
+}
+
+// --- THE COURT READS YOU: brace vs most-played suit at 3+ plays ---
+{
+  check('brace constants', BRACE_THRESHOLD === 3 && BRACE_VALUE === 4);
+  const G = freshDuel();
+  G.duel.energy = 9; G.duel.oppBlock = 0;
+  G.duel.oppHp = 999; G.duel.oppMaxHp = 999; // survive the whole sequence
+  setIntent(G, 'tide');
+  // two Thorn plays: watched, not braced yet
+  for (let i = 0; i < 2; i++) {
+    G.duel.hand = [cardInstance('thorn-strike-1')];
+    playCard(G, G.duel.hand[0].uid);
+  }
+  check('no brace before 3 of a suit', G.duel.braceSuit === null && favouredSuit(G.duel) === 'thorn');
+  // third Thorn play crosses the threshold; it is not braced against itself
+  G.duel.hand = [cardInstance('thorn-strike-4')];
+  G.duel.heat = 1;
+  const crossing = forecast(G, G.duel.hand[0]);
+  check('crossing card unbraced', crossing.brace === 0 && !crossing.text.includes('BRACE'), crossing.text);
+  playCard(G, G.duel.hand[0].uid);
+  check('brace activates at 3 thorn', G.duel.braceSuit === 'thorn' && braceAgainst(G.duel, 'thorn') === 4);
+  check('brace message names the read', G.message.includes('reads you') && G.message.includes('THORN'), G.message);
+  // braced forecast: exact arithmetic, counter bonus untouched
+  G.duel.hand = [cardInstance('thorn-strike-4')];
+  G.duel.hand[0].kindle = 4;
+  G.duel.heat = 3; G.duel.oppBlock = 6;
+  const f = forecast(G, G.duel.hand[0]);
+  check('braced forecast text',
+    f.text === '(9+4 KINDLED) x3 HEAT + 19 COUNTER = 58 - 6 BLOCK - 4 BRACE (reads THORN) = 48 DMG', f.text);
+  check('braced forecast dmg', f.dmg === 48 && f.brace === 4 && f.counter);
+  const before = G.duel.oppHp;
+  playCard(G, G.duel.hand[0].uid);
+  check('braced strike deals forecast dmg', before - G.duel.oppHp === 48);
+  check('block spent after brace', G.duel.oppBlock === 0);
+  // another suit slips past entirely: no brace segment, full damage
+  G.duel.hand = [cardInstance('glass-strike-3')]; // printed 7, wild counter
+  G.duel.heat = 2; G.duel.oppBlock = 0;
+  const g = forecast(G, G.duel.hand[0]);
+  check('off-suit strike unbraced', g.brace === 0 && !g.text.includes('BRACE') && g.dmg === 21, g.text);
+  // brace absorbs before ordinary block is spent
+  G.duel.hand = [cardInstance('thorn-strike-1')]; // printed 5
+  G.duel.heat = 1; G.duel.oppBlock = 6;
+  setIntent(G, 'ember'); // no counter: total 5, brace 4, block spends 1
+  const h = forecast(G, G.duel.hand[0]);
+  check('small braced strike forecast', h.dmg === 0 && h.text.includes('- 4 BRACE'), h.text);
+  playCard(G, G.duel.hand[0].uid);
+  check('brace absorbs before block', G.duel.oppBlock === 5);
+  // brace follows a new favourite when another suit overtakes
+  G.duel.suitTally = { ember: 4, tide: 0, thorn: 3, glass: 0 };
+  G.duel.hand = [cardInstance('ember-strike-1')];
+  G.duel.heat = 1; G.duel.oppBlock = 0;
+  playCard(G, G.duel.hand[0].uid);
+  check('brace follows overtaking suit', G.duel.braceSuit === 'ember');
+  // fresh duel forgets the read
+  startDuel(G);
+  check('read resets each duel', G.duel.braceSuit === null && favouredSuit(G.duel) === null);
+}
+
+// --- NAMED COMBOS: tiers, forecast banner data, counting ---
+{
+  check('four combo tiers defined', COMBOS.length === 4 &&
+    new Set(COMBOS.map((c) => c.name)).size === 4);
+  check('top combo is FURNACE VERDICT',
+    comboFor({ kindle: 4, heat: 3, counter: true }).name === 'FURNACE VERDICT');
+  check('hot counter combo',
+    comboFor({ kindle: 0, heat: 4, counter: true }).name === 'WHITE-HOT COUNTER');
+  check('kindled counter combo',
+    comboFor({ kindle: 2, heat: 1, counter: true }).name === 'KINDLED COUNTER');
+  check('kindled hot combo',
+    comboFor({ kindle: 2, heat: 3, counter: false }).name === 'STOKED KINDLING');
+  check('single stoke is no combo',
+    comboFor({ kindle: 2, heat: 1, counter: false }) === null &&
+    comboFor({ kindle: 0, heat: 5, counter: false }) === null &&
+    comboFor({ kindle: 0, heat: 1, counter: true }) === null);
+  const G = freshDuel();
+  G.duel.hand = [cardInstance('thorn-strike-4')];
+  G.duel.hand[0].kindle = 4;
+  G.duel.heat = 3; G.duel.oppBlock = 0; G.duel.energy = 3;
+  setIntent(G, 'tide');
+  const f = forecast(G, G.duel.hand[0]);
+  check('forecast carries combo banner', f.combo?.name === 'FURNACE VERDICT' &&
+    f.combo.detail === 'KINDLED COUNTER x3 HEAT', JSON.stringify(f.combo));
+  playCard(G, G.duel.hand[0].uid);
+  check('combo counted in duel and ledger',
+    G.duel.combosThisDuel === 1 && G.ledger.combos === 1 &&
+    G.ledger.lastCombo === 'FURNACE VERDICT');
+  // a plain cold play earns nothing
+  G.duel.hand = [cardInstance('ember-strike-1')];
+  G.duel.heat = 1;
+  playCard(G, G.duel.hand[0].uid);
+  check('plain play adds no combo', G.ledger.combos === 1);
+}
+
+// --- counter-wheel data: nodes, roles per intent suit ---
+{
+  check('wheel has 3 rim suits', COUNTER_WHEEL.length === 3 &&
+    COUNTER_WHEEL.map((n) => n.suit).join() === 'ember,thorn,tide');
+  const tide = wheelRoles('tide');
+  check('wheel vs tide intent', tide.tide === 'intent' && tide.thorn === 'counter' &&
+    tide.glass === 'counter' && tide.ember === 'idle', JSON.stringify(tide));
+  const ember = wheelRoles('ember');
+  check('wheel vs ember intent', ember.ember === 'intent' && ember.tide === 'counter' &&
+    ember.glass === 'counter' && ember.thorn === 'idle');
+  const glass = wheelRoles('glass');
+  check('wheel vs glass intent', glass.glass === 'both' && glass.ember === 'idle' &&
+    glass.thorn === 'idle' && glass.tide === 'idle');
+  check('title line carries counts and the read',
+    TITLE_LINE.includes('the court reads you') && TITLE_LINE.includes('72 cards') &&
+    TITLE_LINE.includes('24 relics') && TITLE_LINE.includes('12 duels'));
 }
 
 // --- greedy bot plays a full campaign to a win ---
