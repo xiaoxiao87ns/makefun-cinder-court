@@ -1,8 +1,8 @@
 # CINDER COURT — burn a card to stoke the furnace, or play it cold: 72 cards, 24 relics, 12 duels, 4 suits, 3 courts
 
-[![make.fun bounty](https://make.fun/badge/best-card-game-20261218-0000.svg)](https://make.fun/bounty/best-card-game-20261218-0000)
-[![rank](https://make.fun/badge/xiaoxiao87ns/makefun-cinder-court/rank.svg)](https://make.fun/bounty/best-card-game-20261218-0000)
-[![reward](https://make.fun/badge/xiaoxiao87ns/makefun-cinder-court/reward.svg)](https://make.fun/bounty/best-card-game-20261218-0000)
+[![make.fun · best-card-game-20261218-0000](https://make.fun/badge/best-card-game-20261218-0000.svg)](https://make.fun/bounty/best-card-game-20261218-0000?utm_source=github&utm_medium=readme&utm_campaign=best-card-game-20261218-0000)
+[![rank](https://make.fun/badge/best-card-game-20261218-0000/xiaoxiao87ns/makefun-cinder-court/rank.svg)](https://make.fun/bounty/best-card-game-20261218-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-card-game-20261218-0000)
+[![reward](https://make.fun/badge/best-card-game-20261218-0000/xiaoxiao87ns/makefun-cinder-court/reward.svg)](https://make.fun/bounty/best-card-game-20261218-0000?utm_source=github&utm_medium=readme&utm_campaign=best-card-game-20261218-0000)
 
 A card-duel game built around one physical choice. The big brass furnace sits
 at the centre of the court table, and **every card in your hand can be played
