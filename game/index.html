@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CINDER COURT — burn a card to stoke the furnace, or play it cold: 72 cards, 24 relics, 12 duels, 4 suits, 3 courts</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #101014; }
+  body { display: grid; place-items: center; }
+  #game {
+    width: min(100vw, calc(100vh * 1.6));
+    aspect-ratio: 1280 / 800;
+    display: block;
+    touch-action: none;
+    box-shadow: 0 0 80px rgba(255, 122, 26, 0.18);
+  }
+  /* Read aloud, never shown: the status line screen readers announce. */
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Cinder Court: a card duel game. Burn cards in the furnace to raise HEAT, or play them cold. Keys 1 to 5 play, B burn mode, E end turn, H help."></canvas>
+<p id="status" role="status" aria-live="polite"></p>
+<script src="./src/config.js"></script>
+<script src="./src/rng.js"></script>
+<script src="./src/cards.js"></script>
+<script src="./src/relics.js"></script>
+<script src="./src/opponents.js"></script>
+<script src="./src/ai.js"></script>
+<script src="./src/state.js"></script>
+<script src="./src/duel.js"></script>
+<script src="./src/fx.js"></script>
+<script src="./src/audio.js"></script>
+<script src="./src/render-cards.js"></script>
+<script src="./src/render-table.js"></script>
+<script src="./src/render-screens.js"></script>
+<script src="./src/input.js"></script>
+<script src="./src/shots.js"></script>
+<script src="./src/main.js"></script>
+</body>
+</html>
