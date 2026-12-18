@@ -1,0 +1,278 @@
+// Headless logic tests for CINDER COURT: counts, exact burn/heat/counter
+// arithmetic, every card playable, every relic live, all 12 opponents'
+// intent cycles, a full simulated campaign win, a loss path, determinism.
+// Run: node test-drive.mjs
+// The game ships as classic scripts (file://-safe); load the logic files
+// in index.html order and read the shared CC namespace.
+
+import { readFileSync } from 'node:fs';
+import { runInThisContext } from 'node:vm';
+
+for (const name of ['config', 'rng', 'cards', 'relics', 'opponents', 'ai', 'state', 'duel']) {
+  runInThisContext(readFileSync(new URL(`./game/src/${name}.js`, import.meta.url), 'utf8'), { filename: `${name}.js` });
+}
+const {
+  CARDS, CARD_BY_ID, RELICS, relicModifiers, OPPONENTS,
+  newRun, cardInstance, startDuel, playCard, burnCard, endTurn,
+  forecast, chooseReward, heatCap, counters,
+} = globalThis.CC;
+
+let passed = 0, failed = 0;
+function check(name, cond, extra = '') {
+  if (cond) { passed++; }
+  else { failed++; console.log(`FAIL: ${name} ${extra}`); }
+}
+function freshDuel(seed = 42, duelIndex = 0) {
+  const G = newRun('campaign', seed);
+  G.duelIndex = duelIndex;
+  startDuel(G);
+  G.events = [];
+  return G;
+}
+function setIntent(G, suit, kind = 'attack', value = 10) {
+  G.duel.oppHand[G.duel.intentIndex] = { kind, suit, value, name: 'Test Intent' };
+}
+
+// --- counts and uniqueness ---
+check('72 cards', CARDS.length === 72);
+check('24 relics', RELICS.length === 24);
+check('12 opponents', OPPONENTS.length === 12);
+check('unique card ids', new Set(CARDS.map((c) => c.id)).size === 72);
+check('unique card names', new Set(CARDS.map((c) => c.name)).size === 72);
+check('unique relic ids', new Set(RELICS.map((r) => r.id)).size === 24);
+for (const suit of ['ember', 'tide', 'thorn', 'glass']) {
+  check(`18 ${suit} cards`, CARDS.filter((c) => c.suit === suit).length === 18);
+}
+check('3 bosses', OPPONENTS.filter((o) => o.boss).length === 3);
+check('counter triangle', counters('ember', 'thorn') && counters('thorn', 'tide') &&
+  counters('tide', 'ember') && counters('glass', 'ember') && !counters('ember', 'tide'));
+
+// --- exact forecast arithmetic ---
+{
+  const G = freshDuel();
+  G.duel.hand = [cardInstance('thorn-strike-4')]; // printed 9
+  G.duel.heat = 3; G.duel.oppBlock = 6; G.duel.energy = 3;
+  setIntent(G, 'tide');
+  const f = forecast(G, G.duel.hand[0]);
+  check('counter forecast text', f.text === '9 x3 HEAT + 13 COUNTER = 40 - 6 BLOCK = 34 DMG', f.text);
+  check('counter forecast dmg', f.dmg === 34 && f.counter);
+  const before = G.duel.oppHp;
+  playCard(G, G.duel.hand[0].uid);
+  check('strike dealt forecast dmg', before - G.duel.oppHp === 34);
+  check('heat spent to x1', G.duel.heat === 1);
+  check('opp block consumed', G.duel.oppBlock === 0);
+}
+{
+  const G = freshDuel();
+  G.duel.hand = [cardInstance('ember-strike-3')]; // printed 9 with ember flavour
+  G.duel.heat = 2; G.duel.oppBlock = 0;
+  setIntent(G, 'tide'); // tide beats ember: no counter
+  const f = forecast(G, G.duel.hand[0]);
+  check('no-counter forecast', f.text === '9 x2 HEAT = 18 - 0 BLOCK = 18 DMG', f.text);
+  G.duel.hand = [cardInstance('glass-strike-3')]; // printed 7, wild
+  const g = forecast(G, G.duel.hand[0]);
+  check('glass always counters', g.counter && g.dmg === 14 + 7, g.text);
+}
+
+// --- burn / heat rules ---
+{
+  const G = freshDuel();
+  G.duel.heat = 5;
+  burnCard(G, G.duel.hand[0].uid);
+  check('burn caps heat at x5', G.duel.heat === 5);
+  G.duel.heat = 2;
+  burnCard(G, G.duel.hand[0].uid);
+  check('burn raises heat', G.duel.heat === 3);
+  check('burned counted', G.ledger.cardsBurned === 2);
+}
+{
+  const G = freshDuel(7, 7); // Drowned Abbess douses: cap x3
+  check('douses heat cap x3', heatCap(G) === 3);
+  G.duel.heat = 3;
+  burnCard(G, G.duel.hand[0].uid);
+  check('burn cannot pass doused cap', G.duel.heat === 3);
+}
+{
+  const G = freshDuel(7, 3); // Ash Herald armored
+  check('armored starts with block', G.duel.oppBlock === 6);
+  G.player.hp = 500; G.player.maxHp = 500;
+  endTurn(G);
+  check('armored gains block each turn', G.duel.oppBlock >= 6);
+}
+{
+  const G = freshDuel();
+  G.duel.hand = [cardInstance('ember-ritual-1')];
+  G.duel.heat = 3; G.duel.energy = 1;
+  playCard(G, G.duel.hand[0].uid);
+  check('ritual stokes, keeps heat', G.duel.heat === 4);
+  check('ritual grants energy', G.duel.energy === 2);
+}
+{
+  const G = freshDuel();
+  G.duel.heat = 4;
+  G.player.hp = 500; G.player.maxHp = 500;
+  endTurn(G);
+  check('unspent heat decays 1', G.duel.heat === 3);
+}
+
+// --- every one of the 72 cards is playable and does something ---
+for (const card of CARDS) {
+  const G = freshDuel(99);
+  G.player.hp = 30; // room to heal
+  G.duel.hand = [cardInstance(card.id)];
+  G.duel.energy = 9; G.duel.heat = 2; G.duel.oppBlock = 0;
+  setIntent(G, 'ember');
+  const snapshot = JSON.stringify([G.duel.oppHp, G.player.hp, G.duel.playerBlock, G.duel.energy, G.duel.oppBurn, G.duel.hand.length]);
+  const result = playCard(G, G.duel.hand[0].uid);
+  const after = JSON.stringify([G.duel.oppHp, G.player.hp, G.duel.playerBlock, G.duel.energy, G.duel.oppBurn, G.duel.hand.length]);
+  check(`card playable: ${card.name}`, result.ok && snapshot !== after);
+}
+
+// --- every relic changes the modifier set, key ones trigger in play ---
+{
+  const base = JSON.stringify(relicModifiers([]));
+  for (const relic of RELICS) {
+    check(`relic live: ${relic.name}`, JSON.stringify(relicModifiers([relic.id])) !== base);
+  }
+  const G = freshDuel();
+  G.player.relics = ['ashen-ledger', 'ember-purse'];
+  const handBefore = G.duel.hand.length;
+  burnCard(G, G.duel.hand[0].uid);
+  check('ashen ledger draws on burn', G.duel.hand.length === handBefore);
+  check('ember purse blocks on burn', G.duel.playerBlock === 3);
+
+  const R = freshDuel();
+  R.player.relics = ['phoenix-quill'];
+  R.player.hp = 3;
+  setIntent(R, 'ember', 'attack', 20);
+  R.duel.playerBlock = 0;
+  endTurn(R);
+  check('phoenix quill revives at 15', R.player.hp === 15 && R.screen === 'duel');
+
+  const F = freshDuel();
+  F.player.relics = ['glass-slipper'];
+  F.duel.hand = [cardInstance('ember-strike-6')]; // cost 3
+  F.duel.energy = 0;
+  check('glass slipper first card free', playCard(F, F.duel.hand[0].uid).ok);
+
+  const C = freshDuel();
+  C.player.relics = ['counterweight'];
+  C.duel.hand = [cardInstance('thorn-strike-4')];
+  C.duel.heat = 2; C.duel.oppBlock = 0;
+  setIntent(C, 'tide');
+  check('counterweight +75%', forecast(C, C.duel.hand[0]).dmg === 18 + 13);
+}
+
+// --- all 12 opponents cycle intents ---
+for (let i = 0; i < 12; i++) {
+  const G = freshDuel(1000 + i, i);
+  G.player.hp = 9999; G.player.maxHp = 9999;
+  G.duel.oppHp = 9999; G.duel.oppMaxHp = 9999;
+  let ok = G.duel.oppHand.length === 5;
+  for (let t = 0; t < 4; t++) {
+    const intent = G.duel.oppHand[G.duel.intentIndex];
+    ok = ok && ['attack', 'block', 'hex', 'heal'].includes(intent.kind) && intent.value > 0;
+    endTurn(G);
+  }
+  check(`opponent ${i + 1} ${OPPONENTS[i].name} intent cycle`, ok && G.duel.turn === 5);
+}
+
+// --- mirror boss copies last played suit ---
+{
+  const G = freshDuel(5, 11);
+  G.player.hp = 9999; G.player.maxHp = 9999;
+  G.duel.hand = [cardInstance('thorn-strike-1')];
+  G.duel.energy = 3;
+  playCard(G, G.duel.hand[0].uid);
+  endTurn(G);
+  check('sovereign mirrors suit', G.duel.oppHand[G.duel.intentIndex].suit === 'thorn');
+}
+
+// --- greedy bot plays a full campaign to a win ---
+function botTurn(G) {
+  const d = G.duel;
+  let guard = 0;
+  while (G.screen === 'duel' && guard++ < 30) {
+    const plays = d.hand.map((inst) => ({ inst, f: forecast(G, inst) })).filter((p) => p.f.playable);
+    const strikes = plays.filter((p) => p.f.card.type === 'strike').sort((a, b) => b.f.dmg - a.f.dmg);
+    if (strikes.length && strikes[0].f.dmg >= d.oppHp) { playCard(G, strikes[0].inst.uid); break; }
+    // burn a weak card to stoke when a real strike is waiting
+    const burnable = d.hand.filter((inst) => {
+      const c = CARD_BY_ID[inst.cardId];
+      return c.type !== 'strike' || c.value <= 6;
+    }).sort((a, b) => CARD_BY_ID[a.cardId].value - CARD_BY_ID[b.cardId].value)[0];
+    if (d.heat < 4 && strikes.length && burnable && d.hand.length >= 3 &&
+        strikes[0].f.cost <= d.energy) {
+      burnCard(G, burnable.uid);
+      continue;
+    }
+    if (strikes.length) { playCard(G, strikes[0].inst.uid); continue; }
+    const intent = d.oppHand[d.intentIndex];
+    const block = plays.find((p) => p.f.card.type === 'block');
+    if (block && intent.kind === 'attack' && intent.value > d.playerBlock) { playCard(G, block.inst.uid); continue; }
+    const heal = plays.find((p) => p.f.card.type === 'heal');
+    if (heal && G.player.hp < G.player.maxHp - 8) { playCard(G, heal.inst.uid); continue; }
+    const other = plays.find((p) => ['hex', 'draw', 'ritual'].includes(p.f.card.type));
+    if (other) { playCard(G, other.inst.uid); continue; }
+    if (block) { playCard(G, block.inst.uid); continue; }
+    break;
+  }
+  if (G.screen === 'duel') endTurn(G);
+}
+{
+  let wonSeed = null;
+  for (const seed of [20261218, 42, 7, 1234, 98765]) {
+    const G = newRun('campaign', seed);
+    G.screen = 'map';
+    let steps = 0;
+    while (G.screen !== 'win' && G.screen !== 'loss' && steps++ < 4000) {
+      if (G.screen === 'map') startDuel(G);
+      else if (G.screen === 'duel') botTurn(G);
+      else if (G.screen === 'reward') {
+        if (G.player.hp < 26) chooseReward(G, 'heal');
+        else if (G.reward.kind === 'relic') chooseReward(G, G.reward.choices[0]);
+        else {
+          const best = G.reward.choices.slice().sort((a, b) =>
+            (CARD_BY_ID[b].type === 'strike' ? CARD_BY_ID[b].value : 0) -
+            (CARD_BY_ID[a].type === 'strike' ? CARD_BY_ID[a].value : 0))[0];
+          chooseReward(G, best);
+        }
+      } else break;
+      G.events = [];
+    }
+    console.log(`campaign seed ${seed}: ${G.screen} after ${steps} steps, duels won ${G.ledger.duelsWon}, hp ${G.player.hp}, deck ${G.player.deck.length}, relics ${G.player.relics.length}`);
+    if (G.screen === 'win') { wonSeed = seed; break; }
+  }
+  check('bot wins a full 12-duel campaign', wonSeed !== null);
+}
+
+// --- loss path records the killer ---
+{
+  const G = freshDuel(3, 7);
+  G.player.hp = 4;
+  setIntent(G, 'tide', 'attack', 16);
+  G.duel.playerBlock = 0;
+  endTurn(G);
+  check('loss screen reached', G.screen === 'loss');
+  check('killer recorded', G.lastKiller?.oppName === 'The Drowned Abbess');
+}
+
+// --- determinism: same seed, same opening ---
+{
+  const a = freshDuel(20261218, 0);
+  const b = freshDuel(20261218, 0);
+  check('seeded determinism',
+    JSON.stringify(a.duel.hand.map((c) => c.cardId)) === JSON.stringify(b.duel.hand.map((c) => c.cardId)) &&
+    JSON.stringify(a.duel.oppHand) === JSON.stringify(b.duel.oppHand));
+}
+
+// --- endless scaling ---
+{
+  const G = newRun('endless', 11);
+  G.duelIndex = 12;
+  startDuel(G);
+  check('endless duel 13 scales foe', G.duel.oppMaxHp === OPPONENTS[0].hp + 20);
+}
+
+console.log(`\n${passed} passed, ${failed} failed`);
+process.exit(failed ? 1 : 0);
