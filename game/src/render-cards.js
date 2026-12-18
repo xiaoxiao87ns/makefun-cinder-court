@@ -111,7 +111,7 @@ function drawTypeIcon(ctx, type, x, y, size, color) {
 
 const RARITY_EDGE = { common: '#8a8698', uncommon: '#2fb7e8', rare: '#c98a2e', mythic: '#ff7a1a' };
 
-// opts: {lift, dim, glow, label, affordable}
+// opts: {lift, dim, glow, label, affordable, kindle}
 function drawCard(ctx, card, x, y, w, h, opts = {}) {
   const s = SUITS[card.suit];
   const k = w / 148; // scale unit
@@ -129,7 +129,9 @@ function drawCard(ctx, card, x, y, w, h, opts = {}) {
   ctx.fillStyle = grad; ctx.fill();
   ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
   ctx.lineWidth = opts.glow ? 4 : 2.5;
-  ctx.strokeStyle = opts.glow ? PALETTE.furnaceHot : (RARITY_EDGE[card.rarity] || '#8a8698');
+  ctx.strokeStyle = opts.glow ? PALETTE.furnaceHot
+    : opts.kindle ? PALETTE.furnace
+    : (RARITY_EDGE[card.rarity] || '#8a8698');
   rr(ctx, x, y, w, h, 12 * k); ctx.stroke();
   // suit header band
   ctx.save();
@@ -162,11 +164,20 @@ function drawCard(ctx, card, x, y, w, h, opts = {}) {
   ctx.beginPath(); ctx.arc(cx, cy, 34 * k, 0, Math.PI * 2);
   ctx.fillStyle = 'rgba(10,10,16,0.72)'; ctx.fill();
   ctx.lineWidth = 3; ctx.strokeStyle = s.color; ctx.stroke();
-  drawTypeIcon(ctx, card.type, cx - 16 * k, cy, 32 * k, s.pale);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = `900 ${(card.value >= 10 ? 33 : 40) * k}px Georgia, serif`;
-  ctx.textAlign = 'center';
-  ctx.fillText(String(card.value), cx + 16 * k, cy + 2 * k);
+  if (opts.kindle) {
+    // Effective value in the medallion: printed + kindled, e.g. 9+4.
+    drawTypeIcon(ctx, card.type, cx - 21 * k, cy, 26 * k, s.pale);
+    ctx.fillStyle = PALETTE.furnaceHot;
+    ctx.font = `900 ${25 * k}px Georgia, serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText(`${card.value}+${opts.kindle}`, cx + 13 * k, cy + 2 * k);
+  } else {
+    drawTypeIcon(ctx, card.type, cx - 16 * k, cy, 32 * k, s.pale);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `900 ${(card.value >= 10 ? 33 : 40) * k}px Georgia, serif`;
+    ctx.textAlign = 'center';
+    ctx.fillText(String(card.value), cx + 16 * k, cy + 2 * k);
+  }
   // name
   ctx.fillStyle = PALETTE.parchment;
   ctx.font = `700 ${16.5 * k}px Georgia, serif`;
@@ -175,10 +186,10 @@ function drawCard(ctx, card, x, y, w, h, opts = {}) {
   ctx.fillStyle = s.color;
   ctx.font = `700 ${11.5 * k}px Verdana, sans-serif`;
   ctx.fillText(`${card.type.toUpperCase()} · ${card.rarity.toUpperCase()}`, cx, y + (122 + nameLines * 17 + 3) * k);
-  // rules text
+  // rules text (one line when kindled: the badge takes the footer)
   ctx.fillStyle = '#d8d4e4';
   ctx.font = `${12.5 * k}px Verdana, sans-serif`;
-  wrapText(ctx, card.text, cx, y + (122 + nameLines * 17 + 20) * k, w - 16 * k, 14.5 * k, 2);
+  wrapText(ctx, card.text, cx, y + (122 + nameLines * 17 + 20) * k, w - 16 * k, 14.5 * k, opts.kindle ? 1 : 2);
   if (opts.dim) {
     ctx.fillStyle = 'rgba(8,8,12,0.45)';
     rr(ctx, x, y, w, h, 12 * k); ctx.fill();
@@ -187,6 +198,21 @@ function drawCard(ctx, card, x, y, w, h, opts = {}) {
     ctx.fillStyle = PALETTE.furnaceHot;
     ctx.font = `900 ${15 * k}px Verdana, sans-serif`;
     ctx.fillText(opts.label, cx, y - 12 * k);
+  }
+  if (opts.kindle) {
+    // KINDLED footer badge: flame + stacked bonus, readable at thumbnail size.
+    const bw = 122 * k, bh = 27 * k, bx = cx - bw / 2, by = y + h - bh - 5 * k;
+    ctx.shadowColor = 'rgba(255,122,26,0.65)';
+    ctx.shadowBlur = 14 * k;
+    rr(ctx, bx, by, bw, bh, bh / 2);
+    ctx.fillStyle = 'rgba(46,18,2,0.96)'; ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.lineWidth = 2.5 * k; ctx.strokeStyle = PALETTE.furnace; ctx.stroke();
+    drawSuitIcon(ctx, 'ember', bx + 19 * k, by + bh / 2, 19 * k, PALETTE.furnaceHot);
+    ctx.fillStyle = PALETTE.furnaceHot;
+    ctx.font = `900 ${15.5 * k}px Verdana, sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(`+${opts.kindle} KINDLED`, cx + 11 * k, by + bh / 2 + 1 * k);
   }
   ctx.restore();
   return { x, y, w, h };

@@ -271,6 +271,31 @@ function drawPortrait(ctx, G, opp, x, y, w, h) {
   ctx.globalAlpha = 0.16;
   drawSuitIcon(ctx, opp.suit, cx, y + h * 0.40, w * 0.85, suit.color);
   ctx.globalAlpha = 1;
+  // stained-glass rays fanning behind the head, court-coloured
+  ctx.save();
+  ctx.translate(cx, y + h * 0.40);
+  for (let i = 0; i < 12; i++) {
+    ctx.rotate(Math.PI / 6);
+    ctx.fillStyle = i % 2 ? 'rgba(255,255,255,0.045)' : suit.color;
+    ctx.globalAlpha = i % 2 ? 1 : 0.07;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(w * 0.62, -w * 0.085);
+    ctx.lineTo(w * 0.62, w * 0.085);
+    ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+  ctx.globalAlpha = 1;
+  // hanging bead strings framing the arch
+  for (const dir of [-1, 1]) {
+    for (let i = 0; i < 9; i++) {
+      const bx = cx + dir * w * 0.40 + Math.sin(i * 1.3 + dir) * 3;
+      const by = y + h * 0.10 + i * h * 0.052;
+      ctx.beginPath(); ctx.arc(bx, by, i % 3 === 2 ? 4.5 : 3, 0, Math.PI * 2);
+      ctx.fillStyle = i % 3 === 2 ? suit.color : opp.trim;
+      ctx.globalAlpha = 0.75; ctx.fill(); ctx.globalAlpha = 1;
+    }
+  }
   const bob = Math.sin(G.time * 1.6) * 4;
   const headY = y + h * 0.40 + bob;
   const headR = w * 0.155;
@@ -309,10 +334,87 @@ function drawPortrait(ctx, G, opp, x, y, w, h) {
   ctx.quadraticCurveTo(cx, headY + headR * 1.3, cx + w * 0.16, headY + headR * 0.7);
   ctx.stroke();
   ctx.fillStyle = opp.trim;
-  ctx.globalAlpha = 0.85;
-  ctx.fillRect(cx - w * 0.30, y + h * 0.84, w * 0.60, 6);
+  ctx.globalAlpha = 0.7;
+  ctx.fillRect(cx - w * 0.24, y + h * 0.84, w * 0.48, 6);
   ctx.globalAlpha = 1;
-  drawSuitIcon(ctx, opp.suit, cx, y + h * 0.71, 34);
+  // shaded robe folds falling from the waist to the hem
+  for (const f of [-0.34, -0.20, 0.20, 0.34]) {
+    ctx.strokeStyle = 'rgba(0,0,0,0.38)'; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx + w * f * 0.55, y + h * 0.72);
+    ctx.quadraticCurveTo(cx + w * f * 0.85, y + h * 0.88, cx + w * f, y + h);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,235,200,0.10)'; ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(cx + w * f * 0.55 + 6, y + h * 0.72);
+    ctx.quadraticCurveTo(cx + w * f * 0.85 + 6, y + h * 0.88, cx + w * f + 6, y + h);
+    ctx.stroke();
+  }
+  // trim piping down the robe opening, with studs
+  for (const dir of [-1, 1]) {
+    ctx.strokeStyle = opp.trim; ctx.lineWidth = 2.5; ctx.globalAlpha = 0.5;
+    ctx.beginPath();
+    ctx.moveTo(cx + dir * w * 0.055, headY + headR * 1.05);
+    ctx.quadraticCurveTo(cx + dir * w * 0.10, y + h * 0.80, cx + dir * w * 0.13, y + h);
+    ctx.stroke(); ctx.globalAlpha = 1;
+    for (let i = 0; i < 4; i++) {
+      const sy = y + h * (0.74 + i * 0.075);
+      ctx.beginPath(); ctx.arc(cx + dir * w * (0.085 + i * 0.012), sy, 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = PALETTE.brassLight; ctx.fill();
+    }
+  }
+  // shoulder pauldrons with a suit gem each
+  for (const dir of [-1, 1]) {
+    const sx = cx + dir * w * 0.255, sy = y + h * 0.62;
+    ctx.save();
+    ctx.translate(sx, sy); ctx.rotate(dir * 0.42);
+    ctx.beginPath(); ctx.ellipse(0, 0, w * 0.088, h * 0.056, 0, 0, Math.PI * 2);
+    ctx.fillStyle = opp.robe; ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fill();
+    ctx.lineWidth = 2.5; ctx.strokeStyle = opp.trim; ctx.globalAlpha = 0.65; ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.beginPath(); ctx.ellipse(0, 0, w * 0.060, h * 0.036, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,255,255,0.20)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.restore();
+    drawSuitIcon(ctx, opp.suit, sx, sy, 18, suit.color);
+  }
+  // medallion on a bead chain over the chest
+  for (let i = 0; i <= 10; i++) {
+    const t = i / 10;
+    const bx = cx + (t - 0.5) * w * 0.30;
+    const by = headY + headR * 1.02 + Math.sin(t * Math.PI) * h * 0.085;
+    ctx.beginPath(); ctx.arc(bx, by, 3.4, 0, Math.PI * 2);
+    ctx.fillStyle = PALETTE.brassLight; ctx.fill();
+  }
+  ctx.beginPath(); ctx.arc(cx, y + h * 0.71, 25, 0, Math.PI * 2);
+  ctx.fillStyle = 'rgba(10,10,18,0.85)'; ctx.fill();
+  ctx.lineWidth = 3.5; ctx.strokeStyle = PALETTE.brassLight; ctx.stroke();
+  ctx.beginPath(); ctx.arc(cx, y + h * 0.71, 19, 0, Math.PI * 2);
+  ctx.lineWidth = 1.5; ctx.strokeStyle = opp.trim; ctx.stroke();
+  drawSuitIcon(ctx, opp.suit, cx, y + h * 0.71, 30);
+  // belt buckle, hanging tassels and a court pouch
+  ctx.fillStyle = PALETTE.brassLight;
+  rr(ctx, cx - 17, y + h * 0.84 - 9, 34, 24, 5); ctx.fill();
+  ctx.fillStyle = '#3a2c10';
+  rr(ctx, cx - 10, y + h * 0.84 - 3, 20, 12, 3); ctx.fill();
+  for (const dir of [-1, 1]) {
+    ctx.strokeStyle = opp.trim; ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cx + dir * 24, y + h * 0.84 + 12);
+    ctx.lineTo(cx + dir * 29, y + h * 0.84 + 30);
+    ctx.stroke();
+    ctx.beginPath(); ctx.arc(cx + dir * 29, y + h * 0.84 + 35, 5, 0, Math.PI * 2);
+    ctx.fillStyle = suit.color; ctx.fill();
+  }
+  // hem trim: a band of suit-coloured stitching along the robe bottom
+  ctx.strokeStyle = opp.trim; ctx.lineWidth = 3; ctx.globalAlpha = 0.55;
+  ctx.setLineDash([9, 7]);
+  ctx.beginPath();
+  ctx.moveTo(cx - w * 0.40, y + h * 0.965);
+  ctx.quadraticCurveTo(cx, y + h * 0.925, cx + w * 0.40, y + h * 0.965);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
   // head
   ctx.beginPath(); ctx.arc(cx, headY, headR, 0, Math.PI * 2);
   const skin = ctx.createRadialGradient(cx - headR * 0.3, headY - headR * 0.3, 6, cx, headY, headR * 1.3);
@@ -331,6 +433,15 @@ function drawPortrait(ctx, G, opp, x, y, w, h) {
       ctx.closePath();
       ctx.fillStyle = '#e8dcc0'; ctx.fill();
       ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 2; ctx.stroke();
+      // brass rings and a hanging gem on each horn
+      for (const t of [0.35, 0.62]) {
+        const rx = cx + dir * headR * (0.85 + t * 0.75);
+        const ry = headY - headR * (0.95 + t * 0.95);
+        ctx.beginPath(); ctx.ellipse(rx, ry, headR * 0.20, headR * 0.10, dir * 0.7, 0, Math.PI * 2);
+        ctx.strokeStyle = PALETTE.brassLight; ctx.lineWidth = 4; ctx.stroke();
+      }
+      ctx.beginPath(); ctx.arc(cx + dir * headR * 1.62, headY - headR * 1.72, 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = suit.color; ctx.fill();
     }
   } else if (opp.silhouette === 'antlers') {
     ctx.strokeStyle = '#d8c9a3'; ctx.lineWidth = 7; ctx.lineCap = 'round';
@@ -343,6 +454,16 @@ function drawPortrait(ctx, G, opp, x, y, w, h) {
       ctx.moveTo(cx + dir * headR * 1.42, headY - headR * 2.05);
       ctx.lineTo(cx + dir * headR * 2.1, headY - headR * 2.35);
       ctx.stroke();
+      // leaves and berries caught in the antlers
+      for (const [lx, ly] of [[1.15, 1.62], [1.55, 2.1], [1.95, 2.02], [1.35, 2.42]]) {
+        ctx.beginPath();
+        ctx.ellipse(cx + dir * headR * lx, headY - headR * ly, 9, 4.5, dir * 0.8, 0, Math.PI * 2);
+        ctx.fillStyle = '#53d769'; ctx.globalAlpha = 0.85; ctx.fill(); ctx.globalAlpha = 1;
+      }
+      for (const [lx, ly] of [[1.3, 1.9], [1.8, 2.25]]) {
+        ctx.beginPath(); ctx.arc(cx + dir * headR * lx, headY - headR * ly, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = '#ff4d6d'; ctx.fill();
+      }
     }
   } else if (opp.silhouette === 'crown') {
     ctx.beginPath();
@@ -355,7 +476,17 @@ function drawPortrait(ctx, G, opp, x, y, w, h) {
     ctx.closePath();
     ctx.fillStyle = PALETTE.brassLight; ctx.fill();
     ctx.strokeStyle = '#7a4d16'; ctx.lineWidth = 2.5; ctx.stroke();
-    drawSuitIcon(ctx, opp.suit, cx, cy0 - headR * 0.28, 26);
+    // jewels on every spike tip and along the band
+    for (let i = 0; i < 5; i++) {
+      const jx = cx - cw / 2 + (i + 0.5) * (cw / 5);
+      const jy = cy0 - headR * (i === 2 ? 1.05 : 0.75);
+      ctx.beginPath(); ctx.arc(jx, jy - 4, i === 2 ? 7 : 5.5, 0, Math.PI * 2);
+      ctx.fillStyle = i % 2 ? suit.color : '#ff4d6d'; ctx.fill();
+      ctx.lineWidth = 1.8; ctx.strokeStyle = '#7a4d16'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx - cw / 2 + (i + 0.5) * (cw / 5), cy0 - headR * 0.16, 4, 0, Math.PI * 2);
+      ctx.fillStyle = suit.color; ctx.fill();
+    }
+    drawSuitIcon(ctx, opp.suit, cx, cy0 - headR * 0.40, 24);
   } else if (opp.silhouette === 'hood' || opp.silhouette === 'veil') {
     ctx.beginPath();
     ctx.arc(cx, headY - headR * 0.12, headR * 1.28, Math.PI * 0.95, Math.PI * 2.05);
@@ -365,6 +496,21 @@ function drawPortrait(ctx, G, opp, x, y, w, h) {
     ctx.closePath();
     ctx.fillStyle = opp.robe; ctx.fill();
     ctx.strokeStyle = opp.trim; ctx.lineWidth = 3.5; ctx.stroke();
+    // layered hood folds: two inner arcs of shading and trim
+    for (const [fr, alpha] of [[1.12, 0.35], [0.98, 0.55]]) {
+      ctx.beginPath();
+      ctx.arc(cx, headY - headR * 0.10, headR * fr, Math.PI * 1.02, Math.PI * 1.98);
+      ctx.strokeStyle = opp.trim; ctx.globalAlpha = alpha; ctx.lineWidth = 3; ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    // pearl-and-gem trim sewn around the hood opening
+    for (let i = 0; i <= 12; i++) {
+      const a = Math.PI * (1.04 + i * 0.077);
+      const bx = cx + Math.cos(a) * headR * 1.20;
+      const by = headY - headR * 0.10 + Math.sin(a) * headR * 1.20;
+      ctx.beginPath(); ctx.arc(bx, by, i % 3 === 1 ? 4.6 : 3.2, 0, Math.PI * 2);
+      ctx.fillStyle = i % 3 === 1 ? suit.color : '#f3e9d2'; ctx.fill();
+    }
     // face visible inside the hood opening
     ctx.beginPath();
     ctx.ellipse(cx, headY + headR * 0.10, headR * 0.76, headR * 0.88, 0, 0, Math.PI * 2);
@@ -372,9 +518,47 @@ function drawPortrait(ctx, G, opp, x, y, w, h) {
     hoodSkin.addColorStop(0, '#e8c9a8');
     hoodSkin.addColorStop(1, '#9a7350');
     ctx.fillStyle = hoodSkin; ctx.fill();
+    // hair strands escaping at the cheeks
+    ctx.strokeStyle = 'rgba(52,34,20,0.6)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    for (const dir of [-1, 1]) {
+      for (const off of [0.62, 0.74]) {
+        ctx.beginPath();
+        ctx.moveTo(cx + dir * headR * off, headY - headR * 0.55);
+        ctx.quadraticCurveTo(cx + dir * headR * (off + 0.10), headY + headR * 0.25,
+          cx + dir * headR * off, headY + headR * 0.95);
+        ctx.stroke();
+      }
+    }
     if (opp.silhouette === 'veil') {
-      ctx.fillStyle = 'rgba(200,230,255,0.22)';
-      ctx.beginPath(); ctx.arc(cx, headY + headR * 0.30, headR * 0.74, 0, Math.PI); ctx.fill();
+      // translucent veil over the lower face, scalloped wave hem,
+      // droplet gems where the waves crest
+      ctx.beginPath();
+      ctx.moveTo(cx - headR * 0.76, headY + headR * 0.16);
+      for (let i = 0; i < 4; i++) {
+        const wx = cx - headR * 0.76 + (i + 0.5) * headR * 0.38;
+        ctx.quadraticCurveTo(wx, headY + headR * 0.34, cx - headR * 0.76 + (i + 1) * headR * 0.38, headY + headR * 0.16);
+      }
+      ctx.quadraticCurveTo(cx + headR * 0.80, headY + headR * 0.85, cx, headY + headR * 1.02);
+      ctx.quadraticCurveTo(cx - headR * 0.80, headY + headR * 0.85, cx - headR * 0.76, headY + headR * 0.16);
+      ctx.closePath();
+      const veilGrad = ctx.createLinearGradient(cx, headY, cx, headY + headR);
+      veilGrad.addColorStop(0, 'rgba(180,225,255,0.34)');
+      veilGrad.addColorStop(1, 'rgba(120,190,240,0.16)');
+      ctx.fillStyle = veilGrad; ctx.fill();
+      ctx.strokeStyle = 'rgba(190,235,255,0.85)'; ctx.lineWidth = 2.5; ctx.stroke();
+      for (let i = 0; i < 4; i++) {
+        const wx = cx - headR * 0.76 + (i + 0.5) * headR * 0.38;
+        ctx.beginPath(); ctx.arc(wx, headY + headR * 0.30, 3, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(220,245,255,0.95)'; ctx.fill();
+      }
+      // second, longer veil layer falling to the shoulders
+      ctx.beginPath();
+      ctx.moveTo(cx - headR * 1.05, headY + headR * 0.55);
+      ctx.quadraticCurveTo(cx, headY + headR * 1.75, cx + headR * 1.05, headY + headR * 0.55);
+      ctx.quadraticCurveTo(cx, headY + headR * 1.30, cx - headR * 1.05, headY + headR * 0.55);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(150,210,250,0.13)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(170,225,255,0.45)'; ctx.lineWidth = 2; ctx.stroke();
     }
   } else if (opp.silhouette === 'hat') {
     ctx.fillStyle = opp.robe;
@@ -382,6 +566,23 @@ function drawPortrait(ctx, G, opp, x, y, w, h) {
     ctx.fillRect(cx - headR * 0.85, headY - headR * 1.75, headR * 1.7, headR * 1.05);
     ctx.fillStyle = opp.trim;
     ctx.fillRect(cx - headR * 0.85, headY - headR * 0.95, headR * 1.7, headR * 0.24);
+    // a tall suit-coloured feather and a band buckle
+    ctx.beginPath();
+    ctx.moveTo(cx + headR * 0.72, headY - headR * 0.95);
+    ctx.bezierCurveTo(cx + headR * 1.75, headY - headR * 1.9, cx + headR * 1.95, headY - headR * 2.7,
+      cx + headR * 1.55, headY - headR * 3.0);
+    ctx.bezierCurveTo(cx + headR * 1.15, headY - headR * 2.2, cx + headR * 0.85, headY - headR * 1.55,
+      cx + headR * 0.72, headY - headR * 0.95);
+    ctx.closePath();
+    ctx.fillStyle = suit.color; ctx.globalAlpha = 0.9; ctx.fill(); ctx.globalAlpha = 1;
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)'; ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + headR * 0.78, headY - headR * 1.0);
+    ctx.quadraticCurveTo(cx + headR * 1.35, headY - headR * 2.0, cx + headR * 1.52, headY - headR * 2.92);
+    ctx.stroke();
+    ctx.fillStyle = PALETTE.brassLight;
+    rr(ctx, cx - headR * 0.22, headY - headR * 0.98, headR * 0.44, headR * 0.30, 4); ctx.fill();
+    drawSuitIcon(ctx, opp.suit, cx, headY - headR * 0.83, 15, '#3a2c10');
   } else if (opp.silhouette === 'mask') {
     ctx.beginPath(); ctx.arc(cx, headY, headR * 1.02, 0, Math.PI * 2);
     ctx.fillStyle = '#e8e4ff'; ctx.fill();
@@ -392,6 +593,49 @@ function drawPortrait(ctx, G, opp, x, y, w, h) {
     ctx.lineTo(cx - headR * 0.15, headY - headR * 0.1);
     ctx.lineTo(cx - headR * 0.45, headY + headR * 0.55);
     ctx.stroke();
+    // filigree swirls, a brow gem and gold cheek studs on the mask
+    ctx.strokeStyle = PALETTE.brass; ctx.lineWidth = 2.5;
+    for (const dir of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(cx + dir * headR * 0.52, headY + headR * 0.42, headR * 0.20, Math.PI * 0.2, Math.PI * 1.7);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(cx + dir * headR * 0.62, headY - headR * 0.48, headR * 0.14, Math.PI * 1.1, Math.PI * 2.6);
+      ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx + dir * headR * 0.78, headY + headR * 0.18, 4, 0, Math.PI * 2);
+      ctx.fillStyle = PALETTE.brassLight; ctx.fill();
+    }
+    drawSuitIcon(ctx, opp.suit, cx, headY - headR * 0.62, 24, opp.trim);
+  }
+  // face shading, brows, nose and earrings (mask keeps its own surface)
+  if (opp.silhouette !== 'mask') {
+    for (const dir of [-1, 1]) {
+      ctx.beginPath();
+      ctx.ellipse(cx + dir * headR * 0.52, headY + headR * 0.34, headR * 0.20, headR * 0.13, dir * 0.4, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(190,110,70,0.20)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(52,34,20,0.7)'; ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cx + dir * headR * 0.14, headY - headR * 0.26);
+      ctx.quadraticCurveTo(cx + dir * headR * 0.38, headY - headR * 0.36, cx + dir * headR * 0.58, headY - headR * 0.24);
+      ctx.stroke();
+      // earring: brass stud with a suit-coloured drop
+      ctx.beginPath(); ctx.arc(cx + dir * headR * 0.94, headY + headR * 0.38, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = PALETTE.brassLight; ctx.fill();
+      drawSuitIcon(ctx, opp.suit, cx + dir * headR * 0.94, headY + headR * 0.60, 15, suit.color);
+    }
+    ctx.strokeStyle = 'rgba(110,70,40,0.65)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(cx + headR * 0.05, headY + headR * 0.08);
+    ctx.quadraticCurveTo(cx - headR * 0.04, headY + headR * 0.30, cx + headR * 0.07, headY + headR * 0.36);
+    ctx.stroke();
+  }
+  // circlet with a centre gem for the bare-headed silhouettes
+  if (['horns', 'antlers'].includes(opp.silhouette)) {
+    ctx.strokeStyle = PALETTE.brassLight; ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(cx, headY - headR * 0.18, headR * 0.92, Math.PI * 1.18, Math.PI * 1.82);
+    ctx.stroke();
+    drawSuitIcon(ctx, opp.suit, cx, headY - headR * 0.86, 20, suit.color);
   }
   // glowing eyes
   const blink = (G.time % 3.7) > 3.58 ? 0.15 : 1;
@@ -471,6 +715,96 @@ function drawRelicShelf(ctx, G, x, y, maxW, showNames = false) {
   ctx.restore();
 }
 
+// Duel-screen relic plates: named 2-column plates with the short effect,
+// filling the top-left panel instead of letter coins in an empty box.
+// Plate height adapts so 1..8 relics (and a boss rule line) all fit.
+function drawDuelRelics(ctx, G, bossText) {
+  const ids = G.player.relics;
+  const px = 36, py = 56, pw = 354, ph = 126;
+  ctx.save();
+  rr(ctx, px, py, pw, ph, 12);
+  ctx.fillStyle = 'rgba(16,16,24,0.94)'; ctx.fill();
+  ctx.strokeStyle = PALETTE.panelEdge; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = PALETTE.brassLight;
+  ctx.font = '900 15px Georgia, serif';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.fillText(ids.length ? `RELICS HELD (${ids.length}/24)` : 'RELICS — NONE YET', px + 16, py + 18);
+  ctx.fillStyle = PALETTE.muted;
+  ctx.font = '700 11.5px Verdana, sans-serif';
+  ctx.textAlign = 'right';
+  ctx.fillText('click to read', px + pw - 14, py + 18);
+  const bossH = bossText ? 24 : 0;
+  const top = py + 32;
+  const avail = py + ph - 8 - bossH - top;
+  if (!ids.length) {
+    ctx.fillStyle = '#d8d4e4';
+    ctx.font = '14px Verdana, sans-serif';
+    ctx.textAlign = 'left';
+    wrapText(ctx, 'Win a boss duel to claim one of 24 relics. Until then: burn a card, +1 HEAT, neighbours catch +2 KINDLED.',
+      px + 16, top + 16, pw - 32, 20, 3);
+  } else {
+    const rows = Math.ceil(ids.length / 2);
+    const gap = rows >= 4 ? 4 : 7;
+    const plateH = Math.min(42, (avail - gap * (rows - 1)) / rows);
+    const plateW = (pw - 32 - gap) / 2;
+    ids.forEach((id, i) => {
+      const relic = RELIC_BY_ID[id];
+      const x = px + 16 + (i % 2) * (plateW + gap);
+      const y = top + Math.floor(i / 2) * (plateH + gap);
+      rr(ctx, x, y, plateW, plateH, 9);
+      const grad = ctx.createLinearGradient(x, y, x, y + plateH);
+      grad.addColorStop(0, '#2a2438');
+      grad.addColorStop(1, '#1a1626');
+      ctx.fillStyle = grad; ctx.fill();
+      ctx.lineWidth = 1.8; ctx.strokeStyle = 'rgba(201,138,46,0.75)'; ctx.stroke();
+      // coin with the relic initial
+      const coinR = Math.max(2, Math.min(13, plateH / 2 - 4));
+      ctx.beginPath(); ctx.arc(x + 8 + coinR, y + plateH / 2, coinR, 0, Math.PI * 2);
+      ctx.fillStyle = '#3a2c10'; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = PALETTE.brassLight; ctx.stroke();
+      ctx.fillStyle = PALETTE.brassLight;
+      ctx.font = `900 ${coinR + 2}px Georgia, serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText(relic.name[0], x + 8 + coinR, y + plateH / 2 + 1);
+      const tx = x + 16 + coinR * 2;
+      const textW = x + plateW - 7 - tx;
+      const fit = (text, weight, size) => {
+        let s = size;
+        ctx.font = `${weight} ${s}px Verdana, sans-serif`;
+        while (ctx.measureText(text).width > textW && s > 9.5) {
+          s -= 0.5;
+          ctx.font = `${weight} ${s}px Verdana, sans-serif`;
+        }
+      };
+      ctx.textAlign = 'left';
+      ctx.fillStyle = PALETTE.parchment;
+      if (plateH >= 36) {
+        fit(relic.name, '700', 13);
+        ctx.fillText(relic.name, tx, y + 14);
+        ctx.fillStyle = PALETTE.muted;
+        fit(relic.short || relic.text, '400', 11);
+        ctx.fillText(relic.short || relic.text, tx, y + 30);
+      } else {
+        fit(relic.name, '700', Math.min(12.5, plateH - 2));
+        ctx.fillText(relic.name, tx, y + plateH / 2 + 1);
+      }
+      G.regions.push({ x, y, w: plateW, h: plateH, action: 'relic', data: id });
+    });
+  }
+  if (bossText) {
+    ctx.fillStyle = PALETTE.furnaceHot;
+    let bs = 13.5;
+    ctx.font = `700 ${bs}px Verdana, sans-serif`;
+    while (ctx.measureText(bossText).width > pw - 32 && bs > 10) {
+      bs -= 0.5;
+      ctx.font = `700 ${bs}px Verdana, sans-serif`;
+    }
+    ctx.textAlign = 'left';
+    ctx.fillText(bossText, px + 16, py + ph - 14);
+  }
+  ctx.restore();
+}
+
 // Full duel screen. Registers click regions for hand cards, burn toggle,
 // end turn and relics; input.js resolves them.
 function drawDuel(ctx, G) {
@@ -494,21 +828,8 @@ function drawDuel(ctx, G) {
   ctx.fillText(`${d.opp.name.toUpperCase()} — HAND FACE-UP`, 682, 234);
   ctx.restore();
 
-  // relic shelf + boss rule, top-left
-  ctx.save();
-  rr(ctx, 36, 56, 330, 124, 12);
-  ctx.fillStyle = 'rgba(16,16,24,0.94)'; ctx.fill();
-  ctx.strokeStyle = PALETTE.panelEdge; ctx.lineWidth = 2; ctx.stroke();
-  ctx.restore();
-  drawRelicShelf(ctx, G, 54, 84, 300);
-  if (d.opp.bossText) {
-    ctx.save();
-    ctx.fillStyle = PALETTE.furnaceHot;
-    ctx.font = '700 14px Verdana, sans-serif';
-    ctx.textAlign = 'left';
-    wrapText(ctx, d.opp.bossText, 54, 150, 296, 18, 2);
-    ctx.restore();
-  }
+  // named relic plates + boss rule, top-left
+  drawDuelRelics(ctx, G, d.opp.bossText);
 
   // furnace + opponent
   drawFurnace(ctx, G, FURNACE.x, FURNACE.y, FURNACE.w, FURNACE.h, d.heat, heatCap(G));
@@ -569,11 +890,11 @@ function drawDuel(ctx, G) {
 
   // the OR choice, spelled out in three plates between intent and forecast
   const plates = [
-    ['BURN', '+1 HEAT', PALETTE.furnace],
-    ['PLAY', `x${d.heat} HEAT`, PALETTE.brassLight],
-    ['COUNTER', '+50% DMG', '#53d769'],
+    ['BURN', '+1 HEAT', PALETTE.furnace, 'neighbours +2 KINDLED'],
+    ['PLAY', `x${d.heat} HEAT`, PALETTE.brassLight, 'then HEAT falls to x1'],
+    ['COUNTER', '+50% DMG', '#53d769', 'vs the intent suit'],
   ];
-  plates.forEach(([a, b, color], i) => {
+  plates.forEach(([a, b, color, note], i) => {
     const px = 368 + i * 184;
     ctx.save();
     rr(ctx, px, 376, 172, 80, 12);
@@ -582,10 +903,13 @@ function drawDuel(ctx, G) {
     ctx.textAlign = 'center';
     ctx.fillStyle = color;
     ctx.font = '900 25px Georgia, serif';
-    ctx.fillText(a, px + 86, 408);
+    ctx.fillText(a, px + 86, 404);
     ctx.fillStyle = '#ffffff';
     ctx.font = '900 21px Georgia, serif';
-    ctx.fillText(b, px + 86, 440);
+    ctx.fillText(b, px + 86, 431);
+    ctx.fillStyle = PALETTE.muted;
+    ctx.font = '700 12.5px Verdana, sans-serif';
+    ctx.fillText(note, px + 86, 450);
     ctx.restore();
   });
 
@@ -593,7 +917,7 @@ function drawDuel(ctx, G) {
   const focusUid = G.selectedUid ?? G.hoverUid;
   const focusInst = d.hand.find((c) => c.uid === focusUid);
   ctx.save();
-  rr(ctx, 356, 462, 564, 70, 14);
+  rr(ctx, 344, 462, 588, 70, 14);
   ctx.fillStyle = G.burnMode ? 'rgba(80,26,2,0.92)' : 'rgba(12,12,20,0.92)';
   ctx.fill();
   ctx.lineWidth = 3;
@@ -602,17 +926,22 @@ function drawDuel(ctx, G) {
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   if (G.burnMode) {
     ctx.fillStyle = PALETTE.furnaceHot;
-    ctx.font = '900 24px Georgia, serif';
-    ctx.fillText(focusInst
-      ? `BURN ${CARD_BY_ID[focusInst.cardId].name.toUpperCase()} → HEAT x${Math.min(heatCap(G), d.heat + 1)}`
-      : `BURN MODE — click a card to feed the furnace (HEAT x${d.heat} → x${Math.min(heatCap(G), d.heat + 1)})`,
-      638, 498);
+    const burnText = focusInst
+      ? `BURN ${CARD_BY_ID[focusInst.cardId].name.toUpperCase()} → HEAT x${Math.min(heatCap(G), d.heat + 1)}, neighbours +2 KINDLED`
+      : `BURN MODE — click a card: HEAT x${d.heat} → x${Math.min(heatCap(G), d.heat + 1)}, neighbours +2 KINDLED`;
+    let bsize = 24;
+    ctx.font = `900 ${bsize}px Georgia, serif`;
+    while (ctx.measureText(burnText).width > 560 && bsize > 15) {
+      bsize -= 1;
+      ctx.font = `900 ${bsize}px Georgia, serif`;
+    }
+    ctx.fillText(burnText, 638, 498);
   } else if (focusInst) {
     const f = forecast(G, focusInst);
     ctx.fillStyle = f.counter ? PALETTE.furnaceHot : '#ffffff';
     let fsize = 31;
     ctx.font = `900 ${fsize}px Georgia, serif`;
-    while (ctx.measureText(f.text).width > 536 && fsize > 17) {
+    while (ctx.measureText(f.text).width > 560 && fsize > 16) {
       fsize -= 1;
       ctx.font = `900 ${fsize}px Georgia, serif`;
     }
@@ -626,7 +955,7 @@ function drawDuel(ctx, G) {
     ctx.fillText('Play a card cold — or BURN it to raise HEAT', 638, 490);
     ctx.fillStyle = PALETTE.muted;
     ctx.font = '700 14px Verdana, sans-serif';
-    ctx.fillText(G.message || 'HEAT multiplies your next played card, then falls to x1', 638, 518);
+    ctx.fillText(G.message || 'Burn: +1 HEAT and its neighbours catch +2 KINDLED', 638, 518);
   }
   ctx.restore();
 
@@ -675,6 +1004,7 @@ function drawDuel(ctx, G) {
       lift: lifted,
       glow: inst.uid === G.selectedUid || (G.burnMode && inst.uid === G.hoverUid),
       affordable: cardCost(G, card) <= d.energy,
+      kindle: inst.kindle || 0,
       label: counters(card.suit, intent.suit) && card.type === 'strike' ? 'COUNTER +50%' : null,
     });
     ctx.save();

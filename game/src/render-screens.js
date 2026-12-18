@@ -20,6 +20,7 @@ function drawLedger(ctx, G, x, y, w) {
     ['Duels won', `${L.duelsWon} / 12`],
     ['Cards played', L.cardsPlayed],
     ['Cards burned', L.cardsBurned],
+    ['Kindle granted', `+${L.kindled || 0}`],
     ['Damage dealt', L.damageDealt],
     ['Biggest hit', L.biggestHit],
     ['Counters landed', L.countersLanded],
@@ -31,8 +32,8 @@ function drawLedger(ctx, G, x, y, w) {
   ctx.save();
   ctx.font = '700 17px Verdana, sans-serif';
   rows.forEach(([label, value], i) => {
-    const ry = y + i * 30;
-    if (i % 2 === 0) { ctx.fillStyle = 'rgba(255,255,255,0.045)'; ctx.fillRect(x - 10, ry - 19, w + 20, 28); }
+    const ry = y + i * 27;
+    if (i % 2 === 0) { ctx.fillStyle = 'rgba(255,255,255,0.045)'; ctx.fillRect(x - 10, ry - 18, w + 20, 26); }
     ctx.fillStyle = PALETTE.muted; ctx.textAlign = 'left';
     ctx.fillText(label, x, ry);
     ctx.fillStyle = '#ffffff'; ctx.textAlign = 'right';
@@ -41,7 +42,7 @@ function drawLedger(ctx, G, x, y, w) {
     ctx.font = '700 17px Verdana, sans-serif';
   });
   ctx.restore();
-  return rows.length * 30;
+  return rows.length * 27;
 }
 
 // Compact 12-node court strip shared by title and map screens.
@@ -103,8 +104,8 @@ function drawTitle(ctx, G) {
   ctx.fillText('CINDER COURT', 700, 148);
   ctx.shadowBlur = 0;
   ctx.fillStyle = PALETTE.furnaceHot;
-  ctx.font = 'italic 700 27px Georgia, serif';
-  ctx.fillText('Burn a card to stoke the furnace — or play it cold.', 700, 192);
+  ctx.font = 'italic 700 22px Georgia, serif';
+  ctx.fillText('Burn a card to stoke the furnace and kindle its neighbours — or play it cold.', 720, 192);
   ctx.fillStyle = PALETTE.muted;
   ctx.font = '700 18px Verdana, sans-serif';
   ctx.fillText(COUNTS_LINE, 700, 226);
@@ -147,15 +148,15 @@ function drawTitle(ctx, G) {
   ctx.fillStyle = '#d8d4e4';
   ctx.font = '15.5px Verdana, sans-serif';
   const lines = [
-    '1. Foe hand lies face-up.',
-    '   The glowing card is the',
-    '   intent — suit and size.',
-    '2. Click a card to PLAY it',
-    '   for energy. HEAT xN',
-    '   multiplies it, then falls.',
-    '3. Press B, click a card to',
-    '   BURN it: +1 HEAT.',
-    '4. Counter the intent suit',
+    '1. Foe hand lies face-up;',
+    '   glowing card is intent.',
+    '2. Click to PLAY for energy.',
+    '   HEAT xN multiplies it,',
+    '   then falls to x1.',
+    '3. B + click to BURN: +1',
+    '   HEAT, neighbours catch',
+    '   +2 KINDLED (stacks).',
+    '4. Counter intent suit',
     '   for +50% damage.',
     '5. Win duels, draft cards,',
     '   take relics from bosses.',
@@ -340,7 +341,7 @@ function drawWin(ctx, G) {
   ctx.fillStyle = PALETTE.muted;
   ctx.font = '700 15px Verdana, sans-serif';
   ctx.textAlign = 'left';
-  ctx.fillText(`HP remaining ${G.player.hp} / ${G.player.maxHp}`, 872, 452);
+  ctx.fillText(`HP remaining ${G.player.hp} / ${G.player.maxHp}`, 872, 414);
   ctx.fillStyle = PALETTE.parchment;
   ctx.font = 'italic 16px Georgia, serif';
   const epitaph = [
@@ -351,7 +352,7 @@ function drawWin(ctx, G) {
     'Hover any relic in game to read',
     'the rule it bends.',
   ];
-  epitaph.forEach((l, i) => ctx.fillText(l, 872, 486 + i * 21));
+  epitaph.forEach((l, i) => ctx.fillText(l, 872, 444 + i * 20));
   ctx.restore();
 
   // the court's final offering, three cards face-up
@@ -443,33 +444,36 @@ function drawHelp(ctx, G) {
   ctx.textAlign = 'center';
   ctx.fillText('HOW CINDER COURT BURNS', 640, 124);
   ctx.fillStyle = '#e6e2f2';
-  ctx.font = '19px Verdana, sans-serif';
+  ctx.font = '18px Verdana, sans-serif';
   ctx.textAlign = 'left';
   const lines = [
     'Every card is a choice: PLAY it cold for its printed value,',
-    'or BURN it in the furnace to raise HEAT by 1 (cap x5).',
+    'or BURN it in the furnace. Burn a card: +1 HEAT and its',
+    'neighbours catch +2 KINDLED (stacks until played).',
+    'KINDLED adds before HEAT for strike/block/heal/hex;',
+    'draw/ritual take it flat after HEAT. Where you burn in',
+    'your hand matters: feed the neighbour of your big strike.',
     '',
-    'HEAT multiplies your next played card — strike, block, heal,',
-    'draw and hex all scale — then falls back to x1. Unspent HEAT',
-    'also falls by 1 at the end of your turn. Rituals stoke HEAT',
-    'instead of spending it.',
+    'HEAT multiplies your next played card, then falls to x1.',
+    'Unspent HEAT falls by 1 at end of turn; rituals stoke',
+    'HEAT instead of spending it.',
     '',
-    'The foe\'s hand lies face-up. The glowing INTENT card is what',
-    'they will do when you end your turn: suit, kind and size.',
-    'Counter its suit for +50% damage: Ember beats Thorn,',
-    'Thorn beats Tide, Tide beats Ember, Glass counters all.',
+    'The foe\'s hand lies face-up. The glowing INTENT card is',
+    'what they will do at end of turn: suit, kind and size.',
+    'Counter its suit for +50%: Ember beats Thorn, Thorn',
+    'beats Tide, Tide beats Ember, Glass counters all.',
     '',
     'Forecast arithmetic is printed before you commit, e.g.',
-    '8 x3 HEAT + 12 COUNTER = 36 - 6 BLOCK = 30 DMG.',
+    '(9+4 KINDLED) x3 HEAT + 19 COUNTER = 58 - 6 BLOCK = 52 DMG.',
     '',
-    'Win 12 duels across 3 courts. Draft a card after each win,',
-    'take a relic from each boss (24 to collect), heal instead',
-    'when the court has hurt you. Lose all HP and the run ends.',
+    'Win 12 duels across 3 courts. Draft a card after each',
+    'win, take a relic from each boss (24 to collect), or',
+    'heal instead. Lose all HP and the run ends.',
     '',
-    'Keys: 1-5 play · B burn mode · E end turn · H help ·',
-    'M mute · P pause · right-click a card to burn it.',
+    'Keys: 1-5 play · B burn · E end turn · H help · M mute ·',
+    'P pause · right-click a card to burn it.',
   ];
-  lines.forEach((l, i) => ctx.fillText(l, 348, 168 + i * 23));
+  lines.forEach((l, i) => ctx.fillText(l, 348, 160 + i * 21));
   ctx.restore();
   drawButton(ctx, G, 520, 688, 240, 44, 'CLOSE (H)', 'help', { primary: true, fontSize: 19 });
 }

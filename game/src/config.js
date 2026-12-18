@@ -12,7 +12,7 @@ const VIEW_H = 800;
 const COUNTS = { cards: 72, relics: 24, duels: 12, suits: 4, courts: 3 };
 const COUNTS_LINE = '72 cards · 24 relics · 12 duels · 4 suits · 3 courts';
 const TITLE_LINE =
-  'CINDER COURT — burn a card to stoke the furnace, or play it cold: ' +
+  'CINDER COURT — burn a card to stoke the furnace and kindle its neighbours, or play it cold: ' +
   '72 cards, 24 relics, 12 duels, 4 suits, 3 courts';
 
 const HEAT_MAX = 5;          // furnace multiplier caps at x5

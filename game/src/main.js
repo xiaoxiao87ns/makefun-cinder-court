@@ -85,6 +85,12 @@ function drainEvents() {
           sfx.block();
         }
         break;
+      case 'kindle':
+        for (const uid of ev.uids) {
+          const pos = handPosition(uid);
+          floater(pos.x, pos.y - 118, '+2 KINDLED', '#ff9a2e', 26);
+        }
+        break;
       case 'heal': if (ev.amount > 0) { floater(186, 540, `+${ev.amount} HP`, '#53d769', 38); sfx.heal(); } break;
       case 'block': floater(186, 540, `+${ev.amount} BLOCK`, '#7fdcff', 32); sfx.block(); break;
       case 'hex': floater(OPP_BOX.cx, 280, `BURN ${ev.amount}/TURN`, '#53d769', 32); break;

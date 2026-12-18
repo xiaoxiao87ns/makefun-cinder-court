@@ -8,7 +8,10 @@ globalThis.CC = globalThis.CC || {};
   const { makeRng, dailySeed, STARTING_DECK, PLAYER_MAX_HP } = globalThis.CC;
 let uidCounter = 1;
 function cardInstance(cardId) {
-  return { uid: uidCounter++, cardId, dealT: 0 };
+  // kindle: +value caught from a burned neighbour (KINDLING CHAIN).
+  // It stacks, lasts until the card is played or the duel ends, and
+  // startDuel zeroes it so a fresh duel always deals cold cards.
+  return { uid: uidCounter++, cardId, dealT: 0, kindle: 0 };
 }
 
 function newRun(mode = 'campaign', seed = null) {
@@ -31,6 +34,7 @@ function newRun(mode = 'campaign', seed = null) {
     ledger: {
       duelsWon: 0, cardsPlayed: 0, cardsBurned: 0, damageDealt: 0,
       biggestHit: 0, turnsTaken: 0, countersLanded: 0, heatPeak: 1,
+      kindled: 0, // total +value granted to neighbours by burns
     },
     lastKiller: null,          // intent card that ended the run, for loss screen
     message: '',

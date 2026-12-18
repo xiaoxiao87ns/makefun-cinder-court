@@ -1,6 +1,11 @@
 // Duel rules: play a card cold, or burn it in the furnace to raise HEAT.
 // HEAT multiplies the next played card (strike/block/heal/draw/hex), then
 // falls back to x1; rituals and burns stoke HEAT instead of spending it.
+// KINDLING CHAIN: burning a card also kindles its immediate neighbours in
+// hand — each catches +2 KINDLED value (stacks) until played or the duel
+// ends. KINDLED adds to printed value BEFORE HEAT for strike/block/heal/
+// hex; for draw/ritual it adds flat to the amount after HEAT. Where you
+// burn in the hand is therefore a real spatial decision.
 // Countering the intent suit adds +50%. All arithmetic is forecast first.
 // Classic script (not a module) so the game also runs from file://;
 // shared names live on the CC namespace, loaded in order by index.html.
@@ -22,6 +27,8 @@ function startDuel(G) {
   const level = G.mode === 'endless' ? Math.floor(G.duelIndex / 12) : 0;
   const opp = { ...base, hp: base.hp + level * 20, power: base.power + level * 2 };
   const m = mods(G);
+  // Fresh duel, cold cards: kindle never carries between duels.
+  for (const c of G.player.deck) c.kindle = 0;
   const drawPile = G.rng.shuffle(G.player.deck.map((c) => ({ ...c })));
   G.duel = {
     opp, oppHp: opp.hp, oppMaxHp: opp.hp, oppBlock: opp.boss === 'armored' ? 6 : 0,
@@ -38,7 +45,7 @@ function startDuel(G) {
   drawCards(G, HAND_SIZE + m.drawPlus);
   G.screen = 'duel';
   G.burnMode = false; G.selectedUid = null;
-  G.message = opp.bossText || `${opp.name} waits. Burn to stoke, or play cold.`;
+  G.message = opp.bossText || `${opp.name} waits. Burn to stoke and kindle neighbours, or play cold.`;
   emit(G, { type: 'duelStart' });
   return G.duel;
 }
@@ -71,36 +78,47 @@ function forecast(G, inst) {
   const card = CARD_BY_ID[inst.cardId];
   const intent = intentOf(d);
   const cost = cardCost(G, card);
-  const f = { card, cost, playable: cost <= d.energy, heat: d.heat, counter: false, dmg: 0, amount: 0 };
+  const kindle = inst.kindle || 0;
+  const f = { card, cost, kindle, playable: cost <= d.energy, heat: d.heat, counter: false, dmg: 0, amount: 0 };
+  // KINDLED is written into the arithmetic, never hidden: (9+4 KINDLED).
+  const heatedText = (printed) => kindle
+    ? `(${printed}+${kindle} KINDLED) x${d.heat} HEAT`
+    : `${printed} x${d.heat} HEAT`;
   if (card.type === 'strike') {
-    const base = card.value + m.strikeBonus + m.suitStrike[card.suit];
-    const heated = base * d.heat;
+    const printed = card.value + m.strikeBonus + m.suitStrike[card.suit];
+    const heated = (printed + kindle) * d.heat;
     f.counter = counters(card.suit, intent.suit);
     const bonus = f.counter ? Math.floor(heated * m.counterBonus) : 0;
     const seal = d.heat >= 3 ? m.heatStrike : 0;
     const total = heated + bonus + seal;
     f.dmg = Math.max(0, total - d.oppBlock);
     f.amount = total;
-    f.text = `${base} x${d.heat} HEAT${bonus ? ` + ${bonus} COUNTER` : ''}${seal ? ` + ${seal} SEAL` : ''} = ${total} - ${d.oppBlock} BLOCK = ${f.dmg} DMG`;
+    f.text = `${heatedText(printed)}${bonus ? ` + ${bonus} COUNTER` : ''}${seal ? ` + ${seal} SEAL` : ''} = ${total} - ${d.oppBlock} BLOCK = ${f.dmg} DMG`;
   } else if (card.type === 'block') {
-    const base = card.value + m.blockBonus;
-    f.amount = base * d.heat;
-    f.text = `${base} x${d.heat} HEAT = ${f.amount} BLOCK`;
+    const printed = card.value + m.blockBonus;
+    f.amount = (printed + kindle) * d.heat;
+    f.text = `${heatedText(printed)} = ${f.amount} BLOCK`;
   } else if (card.type === 'heal') {
-    const base = card.value + m.healBonus;
-    f.amount = Math.min(base * d.heat, G.player.maxHp - G.player.hp);
-    f.text = `${base} x${d.heat} HEAT = HEAL ${f.amount} HP`;
+    const printed = card.value + m.healBonus;
+    f.amount = Math.min((printed + kindle) * d.heat, G.player.maxHp - G.player.hp);
+    f.text = `${heatedText(printed)} = HEAL ${f.amount} HP`;
   } else if (card.type === 'draw') {
-    f.amount = card.value * d.heat;
-    f.text = `${card.value} x${d.heat} HEAT = DRAW ${f.amount} + 2 BLOCK`;
+    // Draw/ritual take KINDLED flat after HEAT, so a kindled draw stays
+    // readable instead of exploding through the multiplier.
+    f.amount = card.value * d.heat + kindle;
+    f.text = kindle
+      ? `${card.value} x${d.heat} HEAT + ${kindle} KINDLED = DRAW ${f.amount} + 2 BLOCK`
+      : `${card.value} x${d.heat} HEAT = DRAW ${f.amount} + 2 BLOCK`;
   } else if (card.type === 'hex') {
-    const base = card.value + m.hexBonus;
-    f.amount = base * d.heat;
+    const printed = card.value + m.hexBonus;
+    f.amount = (printed + kindle) * d.heat;
     f.counter = counters(card.suit, intent.suit);
-    f.text = `${base} x${d.heat} HEAT = BURN ${f.amount}/TURN x3, WEAKEN ${Math.ceil(card.value / 2)}`;
+    f.text = `${heatedText(printed)} = BURN ${f.amount}/TURN x3, WEAKEN ${Math.ceil(card.value / 2)}`;
   } else { // ritual stokes instead of spending heat
-    f.amount = card.value + m.ritualEnergy;
-    f.text = `GAIN ${f.amount} ENERGY, +1 HEAT (HEAT x${d.heat} KEPT)`;
+    f.amount = card.value + m.ritualEnergy + kindle;
+    f.text = kindle
+      ? `GAIN ${card.value + m.ritualEnergy}+${kindle} KINDLED = ${f.amount} ENERGY, +1 HEAT (HEAT x${d.heat} KEPT)`
+      : `GAIN ${f.amount} ENERGY, +1 HEAT (HEAT x${d.heat} KEPT)`;
   }
   if (!f.playable) f.text += `  ·  NEEDS ${cost} ENERGY`;
   return f;
@@ -127,6 +145,7 @@ function playCard(G, uid) {
   const f = forecast(G, inst);
   if (!f.playable) { G.message = `Not enough energy for ${f.card.name}.`; return { ok: false, reason: 'energy' }; }
   d.hand.splice(idx, 1);
+  inst.kindle = 0; // kindle is spent with the card; a redraw comes back cold
   d.discard.push(inst);
   d.energy -= f.cost;
   d.cardsPlayedThisDuel++;
@@ -162,10 +181,17 @@ function burnCard(G, uid) {
   if (!d || d.over) return { ok: false, reason: 'no duel' };
   const idx = d.hand.findIndex((c) => c.uid === uid);
   if (idx < 0) return { ok: false, reason: 'not in hand' };
+  // KINDLING CHAIN: neighbours are whoever sits beside the burned card
+  // right now. Capture them before the splice (and before any relic draw,
+  // so a freshly drawn card never catches kindle it did not stand beside).
+  const neighbours = [d.hand[idx - 1], d.hand[idx + 1]].filter(Boolean);
   const [inst] = d.hand.splice(idx, 1);
   const card = CARD_BY_ID[inst.cardId];
+  inst.kindle = 0;
   d.discard.push(inst);
   d.burned++;
+  for (const n of neighbours) n.kindle = (n.kindle || 0) + 2;
+  G.ledger.kindled = (G.ledger.kindled || 0) + neighbours.length * 2;
   const m = mods(G);
   const before = d.heat;
   d.heat = Math.min(heatCap(G), d.heat + 1);
@@ -173,12 +199,16 @@ function burnCard(G, uid) {
   if (m.burnDraw) drawCards(G, m.burnDraw);
   G.ledger.cardsBurned++;
   G.ledger.heatPeak = Math.max(G.ledger.heatPeak, d.heat);
-  G.message = d.heat > before
+  const kindleNote = neighbours.length
+    ? ` Its ${neighbours.length === 2 ? 'neighbours catch' : 'neighbour catches'} +2 KINDLED.`
+    : '';
+  G.message = (d.heat > before
     ? `Burned ${card.name}. HEAT rises to x${d.heat}.`
-    : `Burned ${card.name}. HEAT already at cap x${d.heat}.`;
+    : `Burned ${card.name}. HEAT already at cap x${d.heat}.`) + kindleNote;
   emit(G, { type: 'burn', card, heat: d.heat });
+  if (neighbours.length) emit(G, { type: 'kindle', uids: neighbours.map((n) => n.uid) });
   G.selectedUid = null;
-  return { ok: true, card, heat: d.heat };
+  return { ok: true, card, heat: d.heat, kindledUids: neighbours.map((n) => n.uid) };
 }
 
 function endTurn(G) {
