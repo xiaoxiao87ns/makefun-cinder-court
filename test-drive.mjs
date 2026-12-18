@@ -115,6 +115,89 @@ check('counter triangle', counters('ember', 'thorn') && counters('thorn', 'tide'
   check('unspent heat decays 1', G.duel.heat === 3);
 }
 
+// --- KINDLING CHAIN: burning kindles immediate neighbours +2 ---
+{
+  const G = freshDuel();
+  G.duel.hand = ['tide-heal-1', 'ember-block-1', 'thorn-strike-4', 'glass-strike-3', 'thorn-hex-2']
+    .map(cardInstance);
+  const mid = G.duel.hand[2];
+  burnCard(G, mid.uid); // burn the middle card
+  check('middle burn kindles both neighbours +2',
+    G.duel.hand[1].kindle === 2 && G.duel.hand[2].kindle === 2);
+  check('middle burn leaves far cards cold',
+    G.duel.hand[0].kindle === 0 && G.duel.hand[3].kindle === 0);
+  check('ledger tracks kindle granted', G.ledger.kindled === 4);
+}
+{
+  const G = freshDuel();
+  G.duel.hand = ['ember-block-1', 'thorn-strike-4', 'glass-strike-3'].map(cardInstance);
+  burnCard(G, G.duel.hand[0].uid); // edge burn: one neighbour only
+  check('edge burn kindles one neighbour',
+    G.duel.hand.length === 2 && G.duel.hand[0].kindle === 2 && G.duel.hand[1].kindle === 0);
+  check('edge burn ledger kindle +2', G.ledger.kindled === 2);
+  burnCard(G, G.duel.hand[1].uid); // now the right edge
+  check('kindle stacks from a second burn', G.duel.hand[0].kindle === 4);
+  check('stacked ledger kindle +4 total', G.ledger.kindled === 4);
+}
+{
+  // Forecast shows kindle before HEAT, and playing deals the forecast.
+  const G = freshDuel();
+  G.duel.hand = [cardInstance('thorn-strike-4')]; // printed 9
+  G.duel.hand[0].kindle = 4;
+  G.duel.heat = 3; G.duel.oppBlock = 6; G.duel.energy = 3;
+  setIntent(G, 'tide'); // thorn counters tide
+  const f = forecast(G, G.duel.hand[0]);
+  check('kindled forecast text',
+    f.text === '(9+4 KINDLED) x3 HEAT + 19 COUNTER = 58 - 6 BLOCK = 52 DMG', f.text);
+  const before = G.duel.oppHp;
+  playCard(G, G.duel.hand[0].uid);
+  check('kindled strike deals forecast dmg', before - G.duel.oppHp === 52);
+  check('kindle spent when played', G.duel.discard[0].kindle === 0);
+}
+{
+  // Block/heal/hex take kindle before HEAT; draw/ritual flat after.
+  const G = freshDuel();
+  G.player.hp = 20;
+  G.duel.heat = 2; G.duel.energy = 9;
+  const cases = [
+    ['ember-block-2', 22],  // (9+2) x2 block
+    ['tide-heal-1', 20],    // (8+2) x2 heal
+    ['thorn-hex-2', 12],    // (4+2) x2 burn/turn
+    ['tide-draw-1', 4],     // 1 x2 + 2 kindled draw
+    ['ember-ritual-1', 3],  // 1 + 2 kindled energy
+  ];
+  for (const [id, amount] of cases) {
+    const inst = cardInstance(id);
+    inst.kindle = 2;
+    G.duel.hand = [inst];
+    const f = forecast(G, inst);
+    check(`kindled ${id} amount`, f.amount === amount, `${f.text} amount=${f.amount}`);
+    check(`kindled ${id} forecast names KINDLED`, f.text.includes('KINDLED'), f.text);
+  }
+}
+{
+  // Kindle persists across turns inside a duel, clears next duel.
+  const G = freshDuel();
+  G.player.hp = 500; G.player.maxHp = 500;
+  G.duel.hand = ['ember-block-1', 'thorn-strike-4'].map(cardInstance);
+  burnCard(G, G.duel.hand[0].uid);
+  const kindledUid = G.duel.hand[0].uid;
+  endTurn(G);
+  const still = G.duel.hand.find((c) => c.uid === kindledUid);
+  check('kindle persists across turns', still && still.kindle === 2);
+  startDuel(G);
+  check('kindle clears on duel start', G.duel.hand.every((c) => !c.kindle));
+}
+{
+  // A relic draw on burn does not catch kindle it did not stand beside.
+  const G = freshDuel();
+  G.player.relics = ['ashen-ledger'];
+  G.duel.hand = ['ember-block-1', 'thorn-strike-4'].map(cardInstance);
+  burnCard(G, G.duel.hand[0].uid);
+  check('burn-drawn card stays cold',
+    G.duel.hand[0].kindle === 2 && G.duel.hand[1].kindle === 0);
+}
+
 // --- every one of the 72 cards is playable and does something ---
 for (const card of CARDS) {
   const G = freshDuel(99);

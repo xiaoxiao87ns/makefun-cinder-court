@@ -1,4 +1,4 @@
-# CINDER COURT — burn a card to stoke the furnace, or play it cold: 72 cards, 24 relics, 12 duels, 4 suits, 3 courts
+# CINDER COURT — burn a card to stoke the furnace and kindle its neighbours, or play it cold: 72 cards, 24 relics, 12 duels, 4 suits, 3 courts
 
 [![make.fun · best-card-game-20261218-0000](https://make.fun/badge/best-card-game-20261218-0000.svg)](https://make.fun/bounty/best-card-game-20261218-0000?utm_source=github&utm_medium=readme&utm_campaign=best-card-game-20261218-0000)
 [![rank](https://make.fun/badge/best-card-game-20261218-0000/xiaoxiao87ns/makefun-cinder-court/rank.svg)](https://make.fun/bounty/best-card-game-20261218-0000/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-card-game-20261218-0000)
@@ -6,8 +6,9 @@
 
 A card-duel game built around one physical choice. The big brass furnace sits
 at the centre of the court table, and **every card in your hand can be played
-cold for its printed value, or burned in the furnace to raise HEAT**. HEAT
-(x1 to x5) multiplies your next played card, then falls back to x1.
+cold for its printed value, or burned in the furnace to raise HEAT and kindle
+its neighbours**. HEAT (x1 to x5) multiplies your next played card, then
+falls back to x1. Where you burn in your hand matters as much as what.
 
 ## How to play
 
@@ -17,18 +18,22 @@ cold for its printed value, or burned in the furnace to raise HEAT**. HEAT
 - **Click a card (or press 1-5)** to play it for energy (3 per turn). Strike,
   block, heal, draw and hex all scale with HEAT; rituals stoke HEAT instead of
   spending it.
-- **Press B then click a card — or right-click it — to burn it**: +1 HEAT.
-  Unspent HEAT falls by 1 at the end of your turn, so stoke and strike in the
-  same breath.
+- **Press B then click a card — or right-click it — to burn it.** Burn a
+  card: +1 HEAT and its neighbours catch +2 KINDLED. KINDLED stacks on a
+  card until you play it or the duel ends, and adds to printed value
+  *before* HEAT for strike/block/heal/hex (draw/ritual take it flat after
+  HEAT) — so burn beside your biggest strike, then let HEAT multiply the
+  kindled total. Unspent HEAT falls by 1 at the end of your turn, so stoke
+  and strike in the same breath.
 - **Counter the intent suit for +50% damage.** Ember beats Thorn, Thorn beats
   Tide, Tide beats Ember, and Glass is wild: it counters everything but prints
   low values. Suits read by colour *and* shape (flame, droplet, thorn, diamond).
 - The **forecast arithmetic is printed before you commit**, for example:
 
-  `9 x3 HEAT + 13 COUNTER = 40 - 6 BLOCK = 34 DMG`
+  `(9+4 KINDLED) x3 HEAT + 19 COUNTER = 58 - 6 BLOCK = 52 DMG`
 
-  That is: printed value x HEAT, plus the +50% counter bonus, minus the foe's
-  block, equals the damage that will actually land.
+  That is: (printed value + KINDLED) x HEAT, plus the +50% counter bonus,
+  minus the foe's block, equals the damage that will actually land.
 - Win a duel to draft 1 of 3 cards (or rest and heal 14). Bosses offer a
   **relic** instead. Lose all HP and the run ends with a full ledger.
 
@@ -57,8 +62,9 @@ art is drawn on canvas. No network, no build step: open `game/index.html`.
 `game/src/` holds one job per file: `config` (suits, counts, counter
 triangle), `rng` (seeded determinism), `cards` (the 72), `relics` (the 24),
 `opponents` (the 12), `ai` (face-up intent hands), `state` (run + ledger),
-`duel` (play/burn/heat arithmetic), `render-table` (furnace, portraits,
-duel screen), `render-cards`, `render-screens` (title/map/reward/win/loss),
-`fx`, `audio`, `input`, `shots` (screenshot staging), `main`.
-`node test-drive.mjs` runs 148 headless logic checks, including a bot that
-plays a full 12-duel campaign to a win.
+`duel` (play/burn/heat/kindling arithmetic), `render-table` (furnace,
+portraits, duel screen), `render-cards`, `render-screens`
+(title/map/reward/win/loss), `fx`, `audio`, `input`, `shots` (screenshot
+staging), `main`.
+`node test-drive.mjs` runs 171 headless logic checks, including kindling
+chain arithmetic and a bot that plays a full 12-duel campaign to a win.
